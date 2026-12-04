@@ -15,6 +15,7 @@ import { AllowanceCard } from './allowance-card';
 import { OptionChips } from './option-chips';
 import { SuggestionList } from './suggestion-list';
 import { useCoachRequest } from './use-coach';
+import { allInterests } from '@/features/onboarding/rules/interests';
 
 const KINDS: { value: Kind; label: string }[] = [
   { value: 'opener', label: 'An opener' },
@@ -27,7 +28,7 @@ export function ConversationCoachScreen() {
   const [kind, setKind] = useState<Kind>('opener');
   const [context, setContext] = useState('');
   const coach = useCoachRequest((a, input: { kind: Kind; context: string }) =>
-    a.ai.conversationCoach({ context: conversationContext(input.kind, input.context), sharedInterests: me.data?.interests ?? [] }),
+    a.ai.conversationCoach({ context: conversationContext(input.kind, input.context), sharedInterests: (me.data ? allInterests(me.data) : []) }),
   );
 
   return (

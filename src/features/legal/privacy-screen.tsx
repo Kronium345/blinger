@@ -20,8 +20,27 @@ export function PrivacyScreen() {
         {
           title: 'In short',
           paragraphs: [
-            'We never infer anything about you from your photos or name. Sharing your identity is optional and you can change it any time.',
+            'We never infer anything about you from your photos or name.',
             'Alerts never include names or messages, and we never sell your data.',
+          ],
+        },
+        {
+          title: 'Your location',
+          paragraphs: [
+            'If you choose “Use my location”, your phone works out your nearest town or city once. Only that area is sent to Blinger and shown on your profile. Your exact location is never sent, stored or shared, and you can always pick your area from a list instead.',
+          ],
+        },
+        {
+          title: 'Your date of birth',
+          paragraphs: [
+            'We ask for your date of birth to check you are 18 or over. It stays private: other members only see your age. It can’t be changed in the app; contact support if it’s wrong.',
+          ],
+        },
+        {
+          title: 'How you identify (optional)',
+          paragraphs: [
+            'You can choose to tell us whether you identify as Black, a redhead, or both. It’s optional and saved only with your explicit consent.',
+            'It is never shown on your profile, never used to rank, filter or match anyone, and never shared or used in ads, analytics, notifications or Spark Coach. You can change it, or withdraw your consent and delete it straight away, in Profile › Privacy.',
           ],
         },
       ]}

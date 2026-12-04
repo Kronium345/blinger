@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { Bell, BellRing, LifeBuoy, LogOut, ShieldCheck, Sparkles, Trash2 } from 'lucide-react-native';
+import { Bell, BellRing, LifeBuoy, Lock, LogOut, Pencil, ShieldCheck, Sparkles, Trash2 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -11,6 +11,8 @@ import { Screen } from '@/components/ui/screen';
 import { AppText } from '@/components/ui/text';
 import { useSession } from '@/features/auth/session-provider';
 import { MembershipCard } from '@/features/membership/membership-card';
+import { allInterests } from '@/features/onboarding/rules/interests';
+import { myProfileKey } from '@/features/onboarding/use-onboarding-status';
 import { showBanner } from '@/lib/notifications/banner';
 import { notificationPermission, requestNotificationPermission, type PermissionState } from '@/lib/notifications/notifications';
 import { colors, radius, spacing } from '@/theme';
@@ -19,7 +21,7 @@ const PROVIDER_LABEL = { apple: 'Apple', google: 'Google', demo: 'Demo' } as con
 
 export function ProfileScreen() {
   const { session, api, signOut } = useSession();
-  const me = useQuery({ queryKey: ['me'], queryFn: () => api.me.getProfile() });
+  const me = useQuery({ queryKey: myProfileKey, queryFn: () => api.me.getProfile() });
   const [permission, setPermission] = useState<PermissionState | null>(null);
 
   useEffect(() => {
@@ -42,7 +44,8 @@ export function ProfileScreen() {
         <AppText variant="title">Profile</AppText>
 
         <View style={styles.card}>
-          <AppText variant="heading">{me.data?.displayName ?? '…'}</AppText>
+          <AppText variant="heading">{me.data ? `${me.data.displayName}, ${me.data.age}` : '…'}</AppText>
+          {me.data ? <AppText color="textMuted">{me.data.areaLabel}</AppText> : null}
           <AppText variant="caption" color="textMuted">
             Signed in with {session ? PROVIDER_LABEL[session.provider] : '…'} · {session?.isDemo || dataSource === 'mock' ? 'mock data' : 'Blinger API'}
           </AppText>
@@ -60,16 +63,28 @@ export function ProfileScreen() {
                 INTERESTS
               </AppText>
               <View style={styles.chips}>
-                {me.data.interests.map((i) => (
+                {allInterests(me.data).map((i) => (
                   <Chip key={i} label={i} />
                 ))}
               </View>
+              {me.data.bio ? <AppText style={styles.section}>{me.data.bio}</AppText> : null}
+              {me.data.prompt ? (
+                <View style={styles.section}>
+                  <AppText variant="label">{me.data.prompt.question}</AppText>
+                  <AppText>{me.data.prompt.answer}</AppText>
+                </View>
+              ) : null}
             </>
           ) : null}
-          <AppText variant="caption" color="textMuted" style={styles.section}>
-            Profile editing, photos and optional self-identification arrive with the Blinger API. Anything you share about
-            your identity will always be optional and only shown if you choose.
-          </AppText>
+          <Button label="Edit profile" variant="outline" size="md" icon={Pencil} onPress={() => router.push('/profile/edit')} style={styles.section} />
+          <Button
+            label="Privacy and optional details"
+            variant="ghost"
+            size="md"
+            icon={Lock}
+            accessibilityHint="Your optional self-identification, consent history and how your details are used"
+            onPress={() => router.push('/profile/privacy')}
+          />
         </View>
 
         <MembershipCard />

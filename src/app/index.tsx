@@ -1,9 +1,14 @@
 import { Redirect } from 'expo-router';
 
 import { useSession } from '@/features/auth/session-provider';
+import { useOnboardingStatus } from '@/features/onboarding/use-onboarding-status';
 
-/** Entry point: signed-in members go to Discover, everyone else to Welcome. */
+/** Entry point and the default redirect for guarded routes: sends each member where they belong. */
 export default function Index() {
   const { status } = useSession();
-  return <Redirect href={status === 'signed-in' ? '/discover' : '/welcome'} />;
+  const { onboarding } = useOnboardingStatus();
+  if (status !== 'signed-in') return <Redirect href="/welcome" />;
+  if (onboarding === 'needed') return <Redirect href="/onboarding" />;
+  if (onboarding === 'underage') return <Redirect href="/underage" />;
+  return <Redirect href="/discover" />;
 }

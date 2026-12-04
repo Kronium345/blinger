@@ -12,6 +12,8 @@ import { BrandedLoadingScreen } from '@/components/brand/branded-loading-screen'
 import { DynamicNotificationsHost } from '@/components/dynamic-notifications-host';
 import { SessionProvider, useSession } from '@/features/auth/session-provider';
 import { MembershipProvider } from '@/features/membership/membership-provider';
+import { ProfileLoadError } from '@/features/onboarding/profile-load-error';
+import { useOnboardingStatus } from '@/features/onboarding/use-onboarding-status';
 import { queryClient } from '@/lib/query-client';
 import { colors, tw } from '@/theme';
 
@@ -61,6 +63,7 @@ export default function RootLayout() {
 
 function RootStack() {
   const { status } = useSession();
+  const { onboarding, retry } = useOnboardingStatus();
   const signedIn = status === 'signed-in';
   const isPublicPage = PUBLIC_PATHS.has(usePathname());
 
@@ -71,12 +74,22 @@ function RootStack() {
 
   // While the stored session is read, show the same espresso + logo as the native splash, so even
   // an early hide shows no white flash and the wrong screen never appears.
-  if (status === 'loading' && !isPublicPage) {
+  // Signed in: wait for the profile too, so nobody sees the tabs before onboarding or vice versa.
+  if ((status === 'loading' || (signedIn && onboarding === 'loading')) && !isPublicPage) {
     return (
       <>
         <StatusBar style="light" />
         <BrandedLoadingScreen />
       </>
+    );
+  }
+
+  if (signedIn && onboarding === 'error' && !isPublicPage) {
+    return (
+      <View style={styles.root} onLayout={hideSplash}>
+        <StatusBar style="dark" />
+        <ProfileLoadError onRetry={retry} />
+      </View>
     );
   }
 
@@ -93,10 +106,22 @@ function RootStack() {
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="welcome" />
         </Stack.Protected>
+        {/* Signed in without a profile: onboarding only. Under 18: the adults-only screen only. */}
+        <Stack.Protected guard={signedIn && onboarding === 'needed'}>
+          <Stack.Screen name="onboarding" />
+        </Stack.Protected>
+        <Stack.Protected guard={signedIn && onboarding === 'underage'}>
+          <Stack.Screen name="underage" />
+        </Stack.Protected>
         <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="legal/[doc]" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="account/delete" options={{ presentation: 'modal' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={signedIn && onboarding === 'complete'}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="paywall" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
-          <Stack.Screen name="legal/[doc]" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="profile/edit" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="profile/privacy" options={{ presentation: 'modal' }} />
           <Stack.Screen
             name="safety/[profileId]"
             options={{
@@ -106,7 +131,6 @@ function RootStack() {
               contentStyle: { backgroundColor: colors.background },
             }}
           />
-          <Stack.Screen name="account/delete" options={{ presentation: 'modal' }} />
         </Stack.Protected>
         {/* Public pages: the stores link to these, so they work signed out and on the web. */}
         <Stack.Screen name="support" />

@@ -63,12 +63,83 @@ export type DiscoveryProfile = {
   isFixture: boolean;
 };
 
-/** The signed-in member's own profile, as far as discovery needs it. */
+/** The signed-in member's own full profile (GET /profiles/me). Only its owner ever receives `birthDate`. */
 export type MyProfile = {
   id: string;
   displayName: string;
+  /** YYYY-MM-DD; locked after onboarding. */
+  birthDate: string | null;
+  age: number;
+  areaId: string | null;
+  areaLabel: string;
+  bio: string;
+  goals: RelationshipGoal[];
+  /** From the curated list. */
+  interests: string[];
+  /** The member's own tags (up to 3). */
+  customInterests: string[];
+  prompt: { questionId: string | null; question: string; answer: string } | null;
+  /** Latest Terms version accepted. */
+  agreementVersion: string | null;
+};
+
+/** PUT /profiles/me. Creating needs `birthDate` and `acceptAgreementVersion`; afterwards DOB is locked. */
+export type ProfileInput = {
+  displayName: string;
+  birthDate?: string;
+  areaId: string;
   goals: RelationshipGoal[];
   interests: string[];
+  customInterests: string[];
+  bio: string;
+  prompt: { questionId: string; answer: string } | null;
+  acceptAgreementVersion?: string;
+};
+
+/** A UK town or city centre. The nearest is worked out on the device; only the id is sent. */
+export type Area = { id: string; label: string; lat: number; lon: number };
+
+export type ProfileLimits = {
+  minimumAge: number;
+  displayName: { min: number; max: number };
+  bio: { max: number };
+  promptAnswer: { max: number };
+  goals: { min: number; max: number };
+  interests: { min: number; max: number };
+  customInterests: { max: number; minLength: number; maxLength: number };
+};
+
+/** GET /profiles/options: every choice onboarding offers. The app never hard-codes these. */
+export type ProfileOptions = {
+  areas: Area[];
+  interestGroups: { id: string; label: string; interests: string[] }[];
+  goals: RelationshipGoal[];
+  promptQuestions: { id: string; question: string }[];
+  agreementVersion: string;
+  limits: ProfileLimits;
+};
+
+/**
+ * Optional self-identification. Special category data: held only under explicit consent, never
+ * shown on a profile and never used for discovery, matching, AI, analytics or notifications.
+ */
+export type IdentityOption = 'black' | 'redhead';
+
+export const IDENTITY_LABELS: Record<IdentityOption, string> = { black: 'Black', redhead: 'Redhead' };
+
+export type SelfIdentification = {
+  answer: { identities: IdentityOption[]; updatedAt: string } | null;
+  options: IdentityOption[];
+  /** Send back when saving; 409 CONSENT_OUTDATED if the explanation has changed. */
+  consentVersion: string;
+};
+
+export type ConsentRecord = {
+  id: string;
+  purpose: 'self-identification';
+  version: string;
+  grantedAt: string;
+  withdrawnAt: string | null;
 };
 
 export type Page<T> = {

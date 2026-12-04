@@ -19,6 +19,7 @@ import { AllowanceCard } from './allowance-card';
 import { OptionChips } from './option-chips';
 import { SuggestionList } from './suggestion-list';
 import { useCoachRequest } from './use-coach';
+import { allInterests } from '@/features/onboarding/rules/interests';
 
 const BUDGETS: { value: DateBudget; label: string }[] = [
   { value: 'under-15', label: 'Under £15' },
@@ -126,7 +127,7 @@ function AiDateIdeas() {
     a.ai.datePlanner({
       area: input.area,
       budgetPerPerson: { amount: DATE_BUDGET_GBP[input.budget], currency: 'GBP' },
-      interests: me.data?.interests ?? [],
+      interests: (me.data ? allInterests(me.data) : []),
       ...(input.accessibility ? { accessibilityNeeds: input.accessibility } : {}),
     }),
   );

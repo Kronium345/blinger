@@ -1,5 +1,7 @@
 import { createMockApi } from '../mock/mock-api';
+import { DEMO_ME } from '../mock/fixtures';
 import { createMembershipStore, MOCK_CATALOG, mockBillingIdFor } from '../mock/membership-store';
+import { createProfileStore } from '../mock/profile-store';
 import { ApiError } from '../types';
 
 function clock(iso: string) {
@@ -21,7 +23,15 @@ function setup(start = '2026-12-04T10:00:00Z') {
   const c = clock(start);
   const store = createMembershipStore({ now: c.now, confirmDelayMs: 3000 });
   let token: string | null = 'mock.alex.1';
-  const api = createMockApi({ latencyMs: 0, membership: store, getAccessToken: () => token, likedYou: new Set(['demo-01', 'demo-04']) });
+  // FICTIONAL members who have already finished onboarding.
+  const profileStore = createProfileStore(['demo-me', 'alex', 'sam'].map((id) => ({ ...DEMO_ME, id })));
+  const api = createMockApi({
+    latencyMs: 0,
+    membership: store,
+    getAccessToken: () => token,
+    likedYou: new Set(['demo-01', 'demo-04']),
+    profileStore,
+  });
   const buyPlus = async (product: 'blinger_plus_monthly' | 'blinger_plus_quarterly' = 'blinger_plus_monthly') => {
     const { billingId } = await api.users.me();
     store.storePurchase(billingId, product);
@@ -224,6 +234,19 @@ describe('account deletion (DELETE /users/me)', () => {
     expect(billingId).not.toBe(oldBillingId);
     expect((await api.subscriptions.get()).plan).toBe('free');
     expect((await api.usage.get()).quotas.sparkCoach.monthly.used).toBe(0);
+    // Its profile went too: it onboards again before discovery.
+    expect(await code(api.discovery.getCandidates({}))).toBe('409 PROFILE_REQUIRED');
+    await api.me.saveProfile({
+      displayName: 'Alex',
+      birthDate: '1994-02-01',
+      areaId: 'leeds',
+      goals: ['long-term'],
+      interests: ['Cooking', 'Hiking', 'Reading'],
+      customInterests: [],
+      bio: '',
+      prompt: null,
+      acceptAgreementVersion: '2026-12-04',
+    });
     const ids = (await api.discovery.getCandidates({ limit: 50 })).items.map((p) => p.id);
     expect(ids).toEqual(expect.arrayContaining(['demo-02', 'demo-03']));
   });

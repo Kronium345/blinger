@@ -37,7 +37,8 @@ const sections: LegalSection[] = [
   {
     title: 'Privacy',
     paragraphs: [
-      'How Blinger uses your data is explained in our Privacy Policy at /privacy. Anything you share about your identity is optional and only shown if you choose.',
+      'How Blinger uses your data is explained in our Privacy Policy at /privacy.',
+      'Your exact location is never stored: only the area you pick. Your date of birth stays private (people see your age). Telling us how you identify is optional, never shown to anyone, and you can withdraw it any time in Profile › Privacy.',
     ],
   },
   {

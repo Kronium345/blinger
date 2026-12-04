@@ -2,15 +2,20 @@ import type {
   AuthProvider,
   AuthSession,
   CoachResult,
+  ConsentRecord,
   ConversationCoachInput,
+  IdentityOption,
   DatePlannerInput,
   DecisionResult,
   DiscoveryProfile,
   MyProfile,
   Page,
   ProfileCoachInput,
+  ProfileInput,
+  ProfileOptions,
   ReceivedLikes,
   ReportInput,
+  SelfIdentification,
   Subscription,
   SwipeDecision,
   Usage,
@@ -48,8 +53,29 @@ export interface BlingerApi {
     deleteMe(): Promise<void>;
   };
   me: {
-    /** GET /profiles/me */
+    /** GET /profiles/options — areas, interests, prompts, Terms version and limits. */
+    options(): Promise<ProfileOptions>;
+    /** GET /profiles/me — 404 PROFILE_NOT_FOUND until onboarding is done; 403 UNDERAGE if refused. */
     getProfile(): Promise<MyProfile>;
+    /**
+     * PUT /profiles/me — creates the profile (finishing onboarding: needs birthDate and the Terms version)
+     * or replaces it. 400 INVALID_TEXT / INVALID_INTEREST / DOB_LOCKED / VALIDATION_ERROR, 403 UNDERAGE,
+     * 409 AGREEMENT_REQUIRED.
+     */
+    saveProfile(input: ProfileInput): Promise<MyProfile>;
+    /**
+     * POST /profiles/me/age-check { birthDate } — the birthday step. Resolves for 18+; 403 UNDERAGE is
+     * recorded by the server and the account can then never finish onboarding.
+     */
+    ageCheck(birthDate: string): Promise<void>;
+    /** GET /me/self-identification — only ever the member's own answer. */
+    getSelfIdentification(): Promise<SelfIdentification>;
+    /** PUT /me/self-identification — explicit consent for `consentVersion` (409 CONSENT_OUTDATED). */
+    saveSelfIdentification(identities: IdentityOption[], consentVersion: string): Promise<SelfIdentification>;
+    /** DELETE /me/self-identification — withdraws consent and deletes the answer immediately. */
+    withdrawSelfIdentification(): Promise<void>;
+    /** GET /me/consents — consent history, newest first. */
+    consents(): Promise<ConsentRecord[]>;
   };
   discovery: {
     /** GET /discovery?cursor=&limit= — excludes blocked, passed and liked members. */

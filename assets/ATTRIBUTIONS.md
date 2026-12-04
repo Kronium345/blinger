@@ -20,6 +20,12 @@ Regenerate every logo file with `npm run generate:icons` after changing `brand-g
 Demo profiles (`src/api/mock/fixtures.ts`) use abstract shapes generated in code (`src/features/discovery/profile-art.tsx`).
 They contain no photographs, faces or likenesses and need no release.
 
+## Data lists
+
+The UK area list (town and city centre coordinates in api-blinger `src/modules/profiles/profile-options.ts`, and a
+shorter copy in `src/api/mock/profile-options.ts`) is public geographic fact, rounded to about 1 km and compiled for
+Blinger. No third-party dataset was copied. Interest and prompt lists are original.
+
 ## Not used
 
 The tutorial archive (`TinderAssets.zip`: `LIKE.png`, `nope.png`, `users.js`, `TinderPresentation.pdf`) is **not** in this

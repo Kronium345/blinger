@@ -15,6 +15,7 @@ import { AllowanceCard } from './allowance-card';
 import { OptionChips } from './option-chips';
 import { SuggestionList } from './suggestion-list';
 import { useCoachRequest } from './use-coach';
+import { allInterests } from '@/features/onboarding/rules/interests';
 
 const TONES: { value: CoachTone; label: string }[] = [
   { value: 'warm', label: 'Warm' },
@@ -26,10 +27,12 @@ const TONES: { value: CoachTone; label: string }[] = [
 export function ProfileStudioScreen() {
   const { api } = useSession();
   const me = useQuery({ queryKey: ['me'], queryFn: () => api.me.getProfile() });
-  const [bio, setBio] = useState('');
+  // Starts from the saved profile bio until the member types; never saved back automatically.
+  const [typed, setBio] = useState<string | null>(null);
+  const bio = typed ?? me.data?.bio ?? '';
   const [tone, setTone] = useState<CoachTone>('warm');
   const coach = useCoachRequest((a, input: { bio: string; tone: CoachTone }) =>
-    a.ai.profileCoach({ ...input, interests: me.data?.interests ?? [] }),
+    a.ai.profileCoach({ ...input, interests: (me.data ? allInterests(me.data) : []) }),
   );
   const tooShort = bio.trim().length < 10;
 

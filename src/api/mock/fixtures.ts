@@ -15,8 +15,16 @@ import type { DiscoveryProfile, MyProfile } from '../types';
 export const DEMO_ME: MyProfile = {
   id: 'demo-me',
   displayName: 'You (demo)',
+  birthDate: '1995-06-01',
+  age: 30,
+  areaId: 'central-london',
+  areaLabel: 'Central London',
+  bio: 'A fictional demo member, here to try Blinger out.',
   goals: ['long-term', 'new-friends'],
   interests: ['Live music', 'Cooking', 'Hiking', 'Film photography', 'Board games'],
+  customInterests: [],
+  prompt: null,
+  agreementVersion: '2026-12-04',
 };
 
 export const DEMO_PROFILES: DiscoveryProfile[] = [

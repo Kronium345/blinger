@@ -11,6 +11,7 @@ import { useMembership } from '@/features/membership/use-membership';
 import { showBanner } from '@/lib/notifications/banner';
 
 import { findCommonGround, type CommonGround } from './common-ground';
+import { allInterests } from '@/features/onboarding/rules/interests';
 
 export const discoveryKeys = {
   me: ['me'] as const,
@@ -172,7 +173,7 @@ export function useDiscovery() {
 
   const commonGroundFor = useCallback(
     (profile: DiscoveryProfile): CommonGround =>
-      me.data ? findCommonGround(me.data, profile) : { sharedInterests: [], sharedGoals: [], summary: null },
+      me.data ? findCommonGround({ goals: me.data.goals, interests: allInterests(me.data) }, profile) : { sharedInterests: [], sharedGoals: [], summary: null },
     [me.data],
   );
 

@@ -50,3 +50,21 @@ npm run metadata:push          # upload to App Store Connect (needs an app recor
   - the age rating: a dating app must be 18+; the file sets the 17+ override and Korea 19+;
   - Apple's newer age-rating questions (messaging/chat, user-generated content, age assurance), which this schema version may not cover;
   - the subtitle and keywords.
+
+## Privacy declarations after onboarding (plan 06), for you to update
+
+The app now collects a date of birth, a coarse area and, optionally, self-identification. Update with qualified advice:
+
+- [ ] **Privacy Policy** (external URL): location used on the device only and not stored; date of birth kept private and
+      used for the 18+ check; optional self-identification (special category data) under explicit consent, never shown,
+      matched or shared, withdrawable in Profile › Privacy; retention and deletion of each.
+- [ ] **Terms of Use / Community Guidelines** published at the Terms URL. The in-app guidelines are in
+      `src/features/onboarding/steps/agreements-step.tsx`; the accepted version is `AGREEMENT_VERSION` in api-blinger.
+- [ ] **App Store privacy labels:** Contact Info none added; *Sensitive Info* (self-identification): collected, linked
+      to the user, not used for tracking, optional; *Other User Content* (bio, prompt, interests); *User ID*. Approximate
+      location is **not collected** (only the chosen area, which is profile content).
+- [ ] **Google Play Data safety:** *Personal info › Race and ethnicity*: collected, optional, not shared; *Personal
+      info › Other info* (date of birth, profile text); approximate location **not collected**. The Android build blocks
+      the precise and background location permissions (`app.json` › `android.blockedPermissions`).
+- [ ] **DPIA and legal review** of self-identification before real members use it.
+

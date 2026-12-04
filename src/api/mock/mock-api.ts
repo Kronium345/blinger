@@ -4,6 +4,8 @@ import { ApiError, type AuthSession, type CoachResult, type CoachSuggestion, typ
 import { conversationCoachTemplates, datePlannerTemplates, profileCoachTemplates } from './coach-templates';
 import { DEMO_LIKED_YOU, DEMO_ME, DEMO_PROFILES } from './fixtures';
 import { createMembershipStore, type MembershipStore } from './membership-store';
+import { MOCK_PROFILE_OPTIONS } from './profile-options';
+import { createProfileStore, type ProfileStore } from './profile-store';
 
 type MockOptions = {
   /** Simulated network latency in ms (0 in tests). */
@@ -14,6 +16,8 @@ type MockOptions = {
   membership?: MembershipStore;
   /** The current session's access token; the mock reads the fictional user ID from it. */
   getAccessToken?: () => string | null;
+  /** Own profiles; the demo member starts onboarded, Apple/Google mock members start without one. */
+  profileStore?: ProfileStore;
 };
 
 const DEFAULT_PAGE = 5;
@@ -45,6 +49,7 @@ export function createMockApi({
   likedYou = DEMO_LIKED_YOU,
   membership = createMembershipStore(),
   getAccessToken = () => null,
+  profileStore = createProfileStore([DEMO_ME]),
 }: MockOptions = {}): BlingerApi {
   const decidedByUser = new Map<string, Map<string, SwipeDecision>>();
   const blockedByUser = new Map<string, Set<string>>();
@@ -134,17 +139,47 @@ export function createMockApi({
         decidedByUser.delete(id);
         blockedByUser.delete(id);
         membership.forget(id);
+        profileStore.forget(id);
       },
     },
     me: {
+      async options() {
+        await wait();
+        return MOCK_PROFILE_OPTIONS;
+      },
       async getProfile() {
         await wait();
-        return DEMO_ME;
+        return profileStore.get(userId());
+      },
+      async saveProfile(input) {
+        await wait();
+        return profileStore.save(userId(), input);
+      },
+      async ageCheck(birthDate) {
+        await wait();
+        profileStore.ageCheck(userId(), birthDate);
+      },
+      async getSelfIdentification() {
+        await wait();
+        return profileStore.getSelfIdentification(userId());
+      },
+      async saveSelfIdentification(identities, consentVersion) {
+        await wait();
+        return profileStore.saveSelfIdentification(userId(), identities, consentVersion);
+      },
+      async withdrawSelfIdentification() {
+        await wait();
+        profileStore.withdrawSelfIdentification(userId());
+      },
+      async consents() {
+        await wait();
+        return profileStore.consents(userId());
       },
     },
     discovery: {
       async getCandidates({ cursor, limit = DEFAULT_PAGE }) {
         await wait();
+        profileStore.requireProfile(userId());
         const pool = visible();
         const start = cursor ? Math.max(0, pool.findIndex((p) => p.id === cursor)) : 0;
         const items = pool.slice(start, start + limit);
@@ -155,6 +190,7 @@ export function createMockApi({
     likes: {
       async decide(targetId, action) {
         await wait();
+        profileStore.requireProfile(userId());
         requireKnown(targetId);
         const id = userId();
         if (action === 'like') {
@@ -169,6 +205,7 @@ export function createMockApi({
       },
       async received() {
         await wait();
+        profileStore.requireProfile(userId());
         const pending = profiles.filter((p) => likedYou.has(p.id) && !decided().has(p.id) && !blocked().has(p.id));
         return { count: pending.length, profiles: membership.canSeeIncomingLikes(userId()) ? pending : null };
       },

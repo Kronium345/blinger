@@ -8,7 +8,10 @@ import {
   type CoachSuggestion,
   type DecisionResult,
   type DiscoveryProfile,
+  type ConsentRecord,
   type MyProfile,
+  type ProfileOptions,
+  type SelfIdentification,
   type Page,
   type ReceivedLikes,
   type Subscription,
@@ -131,7 +134,7 @@ export function createHttpApi({ baseUrl, session, currentProvider = () => 'googl
   }
 
   async function request<T>(
-    method: 'GET' | 'POST' | 'DELETE',
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
     path: string,
     { body, auth = true, idempotent = false }: { body?: unknown; auth?: boolean; idempotent?: boolean } = {},
   ): Promise<T> {
@@ -171,7 +174,15 @@ export function createHttpApi({ baseUrl, session, currentProvider = () => 'googl
       deleteMe: () => request<void>('DELETE', '/users/me'),
     },
     me: {
+      options: () => request<ProfileOptions>('GET', '/profiles/options'),
       getProfile: () => request<MyProfile>('GET', '/profiles/me'),
+      saveProfile: (input) => request<MyProfile>('PUT', '/profiles/me', { body: input }),
+      ageCheck: (birthDate) => request<void>('POST', '/profiles/me/age-check', { body: { birthDate } }),
+      getSelfIdentification: () => request<SelfIdentification>('GET', '/me/self-identification'),
+      saveSelfIdentification: (identities, consentVersion) =>
+        request<SelfIdentification>('PUT', '/me/self-identification', { body: { identities, consentVersion } }),
+      withdrawSelfIdentification: () => request<void>('DELETE', '/me/self-identification'),
+      consents: async () => (await request<{ items: ConsentRecord[] }>('GET', '/me/consents')).items,
     },
     discovery: {
       getCandidates: ({ cursor, limit }) => {

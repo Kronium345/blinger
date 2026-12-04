@@ -22,6 +22,7 @@ const normalTextPairs: [string, string, string][] = [
   ['text on surfaceMuted', colors.text, colors.surfaceMuted],
   ['textMuted on background', colors.textMuted, colors.background],
   ['textMuted on surface', colors.textMuted, colors.surface],
+  ['textMuted on surfaceMuted (DOB note, selected area row)', colors.textMuted, colors.surfaceMuted],
   ['textInverse on surfaceInverse', colors.textInverse, colors.surfaceInverse],
   ['onPrimary on primary', colors.onPrimary, colors.primary],
   ['onSecondary on secondary', colors.onSecondary, colors.secondary],
@@ -38,6 +39,8 @@ const nonTextPairs: [string, string, string][] = [
   ['primary (selected plan, radio, meter) on surface', colors.primary, colors.surface],
   ['primary (meter fill) on surfaceMuted track', colors.primary, colors.surfaceMuted],
   ['borderStrong (input, radio) on surface', colors.borderStrong, colors.surface],
+  ['borderStrong (toggle chip, checkbox outline) on background', colors.borderStrong, colors.background],
+  ['primary (selected chip, checked box) on background', colors.primary, colors.background],
   ['focus ring on surface', colors.focus, colors.surface],
   ['danger (invalid input) on surface', colors.danger, colors.surface],
 ];

@@ -23,3 +23,4 @@ Each file here is a self-contained plan for one feature, written before any app 
 | 03 | [RevenueCat, Blinger Plus and Spark Coach](03-revenuecat-blinger-plus.md) | done |
 | 04 | [Account deletion, Support page, web deploy and EAS Metadata](04-account-deletion-support-web.md) | done |
 | 05 | [Real API: sign-in, discovery, likes, safety and billing](05-real-api-auth-discovery-billing.md) | done |
+| 06 | [Onboarding, your profile, consent and optional self-identification](06-onboarding-profile.md) | done |
