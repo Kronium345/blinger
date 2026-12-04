@@ -20,3 +20,5 @@ Each file here is a self-contained plan for one feature, written before any app 
 |---|------|--------|
 | 01 | [Phase 1: foundation, design system, welcome and discovery](01-phase-1-foundation.md) | done |
 | 02 | [App icon, splash screen and brand components](02-branding-icon-splash.md) | done |
+| 03 | [RevenueCat, Blinger Plus and Spark Coach](03-revenuecat-blinger-plus.md) | done |
+| 04 | [Account deletion, Support page, web deploy and EAS Metadata](04-account-deletion-support-web.md) | done |

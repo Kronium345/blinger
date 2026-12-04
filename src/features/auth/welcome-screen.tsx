@@ -1,5 +1,6 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { Image } from 'expo-image';
+import { Link } from 'expo-router';
 import { HeartHandshake, MessageCircleHeart, ShieldCheck, Sparkles, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -10,7 +11,7 @@ import { BlingerBrandHeader } from '@/components/brand/blinger-brand-header';
 import { Button } from '@/components/ui/button';
 import { AppText } from '@/components/ui/text';
 import { showBanner } from '@/lib/notifications/banner';
-import { colors, iconSize, radius, spacing } from '@/theme';
+import { colors, iconSize, radius, spacing, touchTarget } from '@/theme';
 
 import { useSession } from './session-provider';
 import { useAppleSignIn } from './use-apple-sign-in';
@@ -111,6 +112,21 @@ export function WelcomeScreen() {
               ? 'Preview build: every profile is fictional and nothing leaves this device.'
               : 'By continuing you agree to our Terms and Privacy Policy.'}
           </AppText>
+          <View style={styles.links}>
+            {(
+              [
+                ['/support', 'Support'],
+                ['/privacy', 'Privacy'],
+                ['/delete-account', 'Delete account'],
+              ] as const
+            ).map(([href, label]) => (
+              <Link key={href} href={href} style={styles.link}>
+                <AppText variant="label" style={styles.underline}>
+                  {label}
+                </AppText>
+              </Link>
+            ))}
+          </View>
         </SafeAreaView>
       </ScrollView>
     </View>
@@ -118,6 +134,9 @@ export function WelcomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: spacing.lg },
+  link: { paddingVertical: spacing.sm, minHeight: touchTarget },
+  underline: { textDecorationLine: 'underline' },
   root: { flex: 1, backgroundColor: colors.surfaceInverse },
   scroll: { flexGrow: 1 },
   flex: { flex: 1 },

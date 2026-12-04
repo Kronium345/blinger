@@ -7,7 +7,7 @@ import { colors, iconSize, motion, radius, spacing, touchTarget, type ColorToken
 
 import { AppText } from './text';
 
-type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'inverse';
+type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'inverse' | 'danger';
 type Size = 'md' | 'lg';
 
 const VARIANTS: Record<Variant, { bg: ColorToken | null; fg: ColorToken; border: ColorToken | null }> = {
@@ -16,6 +16,8 @@ const VARIANTS: Record<Variant, { bg: ColorToken | null; fg: ColorToken; border:
   outline: { bg: 'surface', fg: 'text', border: 'text' },
   ghost: { bg: null, fg: 'text', border: null },
   inverse: { bg: 'background', fg: 'text', border: null },
+  // Destructive and irreversible actions only (e.g. deleting an account).
+  danger: { bg: 'danger', fg: 'onDanger', border: null },
 };
 
 export type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {

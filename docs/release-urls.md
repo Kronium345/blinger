@@ -1,0 +1,52 @@
+# Store URLs, web deploy and EAS Metadata
+
+The website is the Expo web build: the welcome screen and demo, plus three public pages that work without signing in. It is hosted on EAS Hosting. EAS Hosting is paid, with a free tier: check your plan at https://expo.dev/pricing.
+
+| Page | Route | Used for |
+|---|---|---|
+| Support | `/support` | App Store "Support URL", Play "Website"/contact |
+| Privacy | `/privacy` (links to the policy below) | Optional; the stores can use the policy link directly |
+| Delete account | `/delete-account` | Google Play "Delete account URL", App Store "Privacy choices URL" |
+| Privacy Policy | https://www.privacypolicies.com/live/bdba32b0-2ba9-4400-8fc1-1ee01f64c6e2 | Both stores' "Privacy policy URL" |
+
+The support email (`SUPPORT_EMAIL`) and the policy link live in `src/lib/app-info.ts`.
+
+## One-time setup
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest init        # creates/links the Expo project and writes its projectId into app.json
+```
+
+## Deploy the website
+```bash
+npm run web:export             # expo export --platform web --max-workers 1  → dist/
+npm run web:deploy             # preview deployment; prints a preview URL
+npm run web:deploy:prod        # production; prints https://<subdomain>.expo.app
+```
+- **Subdomain:** the first deploy asks you to choose one. `store.config.json` assumes `blinger`. If you pick another, update the four URLs there.
+- **Check before publishing a URL anywhere:** open `/support`, `/privacy` and `/delete-account` in a private window, signed out. Each should load directly.
+- **Memory:** on this 8 GB machine, close other apps before exporting; Metro can run out of memory.
+
+## Google Play Console (by hand)
+EAS Metadata does not support Google Play, so enter these yourself:
+- **App content → Privacy policy:** the privacypolicies.com link.
+- **App content → Data safety → Data deletion:**
+  - "Delete account URL": `https://blinger.expo.app/delete-account`;
+  - in-app deletion: Profile → Delete account.
+- **Store settings → Store listing contact details:**
+  - Email: `awolowodaniel@yahoo.ie`;
+  - Website: `https://blinger.expo.app/support`.
+- **Data safety form:** also covers what's collected (account identifiers, profile and optional self-identification, messages, purchase history via RevenueCat) and whether it's encrypted in transit and deletable. Answer it from the Privacy Policy's actual processing.
+- **App content → Target audience:** 18+ only (dating). Complete the dating-app and child-safety declarations, including the CSAE policy link and a safety contact.
+
+## App Store listing (EAS Metadata)
+`store.config.json` holds the listing (en-GB), age rating answers and App Review details. The review notes point reviewers to "Explore demo profiles", so no demo password is stored in the repo.
+```bash
+npm run metadata:lint          # validate store.config.json
+npm run metadata:push          # upload to App Store Connect (needs an app record and a version)
+```
+- **`metadata:pull` overwrites `store.config.json`** with what's in App Store Connect. Commit or back up first.
+- **Before pushing, confirm in App Store Connect:**
+  - the age rating: a dating app must be 18+; the file sets the 17+ override and Korea 19+;
+  - Apple's newer age-rating questions (messaging/chat, user-generated content, age assurance), which this schema version may not cover;
+  - the subtitle and keywords.

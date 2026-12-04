@@ -24,9 +24,8 @@ export function useAppleSignIn() {
       .catch(() => setIsAvailable(false));
   }, []);
 
-  /** Resolves with the session, or null when the user cancelled. */
-  const signIn = async (): Promise<AuthSession | null> => {
-    setIsSigningIn(true);
+  /** A fresh Apple identity token, or null when the user cancelled. */
+  const identityToken = async (): Promise<string | null> => {
     try {
       const credential = await AppleAuthentication.signInAsync({
         requestedScopes: [
@@ -35,16 +34,29 @@ export function useAppleSignIn() {
         ],
       });
       if (!credential.identityToken) throw new Error('Apple did not return an identity token.');
-      const session = await api.auth.signInWithProvider('apple', credential.identityToken);
-      await storeSession(session);
-      return session;
+      return credential.identityToken;
     } catch (error) {
       if ((error as { code?: string }).code === 'ERR_REQUEST_CANCELED') return null;
       throw error instanceof Error ? error : new Error('Apple sign-in failed.');
+    }
+  };
+
+  /** Resolves with the session, or null when the user cancelled. */
+  const signIn = async (): Promise<AuthSession | null> => {
+    setIsSigningIn(true);
+    try {
+      const token = await identityToken();
+      if (!token) return null;
+      const session = await api.auth.signInWithProvider('apple', token);
+      await storeSession(session);
+      return session;
     } finally {
       setIsSigningIn(false);
     }
   };
 
-  return { isAvailable, isSigningIn, signIn };
+  /** Re-auth for sensitive actions (account deletion): a fresh token, no new session. */
+  const reauthenticate = identityToken;
+
+  return { isAvailable, isSigningIn, signIn, reauthenticate };
 }

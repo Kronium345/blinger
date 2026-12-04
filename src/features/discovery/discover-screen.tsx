@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Heart, RefreshCw, SearchX, WifiOff, X } from 'lucide-react-native';
+import { Heart, RefreshCw, SearchX, Undo2, WifiOff, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -10,13 +10,14 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
 import { AppText } from '@/components/ui/text';
-import { colors, elevation, motion, radius, spacing } from '@/theme';
+import { colors, elevation, motion, radius, spacing, touchTarget } from '@/theme';
 
 import { SwipeDeck, type SwipeDeckHandle } from './swipe-deck';
 import { useDiscovery } from './use-discovery';
 
 export function DiscoverScreen() {
-  const { profiles, status, isRefetching, refetch, onDecision, commonGroundFor } = useDiscovery();
+  const { profiles, status, isRefetching, refetch, onDecision, commonGroundFor, canLike, likesLeft, likeLimit, onLikeBlocked, canUndo, undoing, onUndo } =
+    useDiscovery();
   const deck = useRef<SwipeDeckHandle>(null);
 
   const openSafety = (profile: DiscoveryProfile) =>
@@ -51,11 +52,32 @@ export function DiscoverScreen() {
     content = (
       <>
         <View style={styles.deck}>
-          <SwipeDeck ref={deck} profiles={profiles} commonGroundFor={commonGroundFor} onDecision={onDecision} onSafety={openSafety} />
+          <SwipeDeck
+            ref={deck}
+            profiles={profiles}
+            commonGroundFor={commonGroundFor}
+            onDecision={onDecision}
+            onSafety={openSafety}
+            canLike={canLike}
+            onLikeBlocked={onLikeBlocked}
+          />
         </View>
         <View style={styles.actions}>
           <ActionButton label="Pass" icon="pass" onPress={() => deck.current?.swipe('pass')} />
-          <ActionButton label="Like" icon="like" onPress={() => deck.current?.swipe('like')} />
+          <ActionButton label="Like" icon="like" disabled={!canLike} onPress={() => (canLike ? deck.current?.swipe('like') : onLikeBlocked())} />
+        </View>
+        <View style={styles.meta}>
+          {likesLeft !== null && likeLimit !== null ? (
+            <AppText variant="caption" color="textMuted" accessibilityLiveRegion="polite">
+              {likesLeft > 0 ? `${likesLeft} of ${likeLimit} likes left today` : 'No likes left today · passing is unlimited'}
+            </AppText>
+          ) : null}
+          {canUndo ? (
+            <Pressable onPress={onUndo} disabled={undoing} accessibilityRole="button" accessibilityLabel="Undo last pass" style={styles.undo}>
+              <Undo2 size={18} color={colors.text} />
+              <AppText variant="label">Undo pass</AppText>
+            </Pressable>
+          ) : null}
         </View>
       </>
     );
@@ -72,7 +94,7 @@ export function DiscoverScreen() {
 }
 
 /** Large round Like/Pass buttons: equivalent to swiping, with text labels (never icon or colour alone). */
-function ActionButton({ label, icon, onPress }: { label: string; icon: 'like' | 'pass'; onPress: () => void }) {
+function ActionButton({ label, icon, onPress, disabled }: { label: string; icon: 'like' | 'pass'; onPress: () => void; disabled?: boolean }) {
   const [pressed, setPressed] = useState(false);
   const like = icon === 'like';
   return (
@@ -82,10 +104,12 @@ function ActionButton({ label, icon, onPress }: { label: string; icon: 'like' | 
       onPressOut={() => setPressed(false)}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      accessibilityHint={disabled ? 'Today’s likes are used up. Passing is unlimited.' : undefined}
       pressRetentionOffset={16}
       style={styles.actionWrap}
     >
-      <Animated.View style={[styles.action, like ? styles.likeButton : styles.passButton, pressed && styles.pressed]}>
+      <Animated.View style={[styles.action, like ? styles.likeButton : styles.passButton, pressed && styles.pressed, disabled && styles.dimmed]}>
         {like ? (
           <Heart size={30} color={colors.onLike} fill={colors.onLike} />
         ) : (
@@ -108,7 +132,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.xxxl,
     paddingTop: spacing.lg,
-    paddingBottom: spacing.md,
+    paddingBottom: spacing.xs,
   },
   actionWrap: { alignItems: 'center', gap: spacing.xs },
   action: {
@@ -125,4 +149,7 @@ const styles = StyleSheet.create({
   likeButton: { backgroundColor: colors.like },
   passButton: { backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.pass },
   pressed: { transform: [{ scale: 0.94 }] },
+  dimmed: { opacity: 0.45 },
+  meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.lg, minHeight: touchTarget, paddingBottom: spacing.sm },
+  undo: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: touchTarget, paddingHorizontal: spacing.sm },
 });

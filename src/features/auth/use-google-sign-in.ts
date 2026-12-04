@@ -50,9 +50,8 @@ export function useGoogleSignIn() {
       .catch(() => setIsAvailable(false));
   }, []);
 
-  /** Resolves with the session, or null when the user cancelled. */
-  const signIn = async (): Promise<AuthSession | null> => {
-    setIsSigningIn(true);
+  /** A fresh Google ID token, or null when the user cancelled. */
+  const idTokenFromPicker = async (): Promise<string | null> => {
     try {
       const { GoogleSignin, isErrorWithCode, isCancelledResponse, statusCodes } = await loadGoogle();
       if (Platform.OS === 'android') await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
@@ -74,15 +73,28 @@ export function useGoogleSignIn() {
 
       const idToken = response.data.idToken;
       if (!idToken) throw new Error('Google did not return an ID token. Check EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID.');
+      return idToken;
+    } catch (error) {
+      throw error instanceof Error ? error : new Error('Google sign-in failed.');
+    }
+  };
+
+  /** Resolves with the session, or null when the user cancelled. */
+  const signIn = async (): Promise<AuthSession | null> => {
+    setIsSigningIn(true);
+    try {
+      const idToken = await idTokenFromPicker();
+      if (!idToken) return null;
       const session = await api.auth.signInWithProvider('google', idToken);
       await storeSession(session);
       return session;
-    } catch (error) {
-      throw error instanceof Error ? error : new Error('Google sign-in failed.');
     } finally {
       setIsSigningIn(false);
     }
   };
 
-  return { isAvailable, isSigningIn, signIn };
+  /** Re-auth for sensitive actions (account deletion): a fresh token, no new session. */
+  const reauthenticate = idTokenFromPicker;
+
+  return { isAvailable, isSigningIn, signIn, reauthenticate };
 }

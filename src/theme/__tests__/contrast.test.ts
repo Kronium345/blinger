@@ -30,11 +30,25 @@ const normalTextPairs: [string, string, string][] = [
   ['danger on background', colors.danger, colors.background],
   ['like on surface', colors.like, colors.surface],
   ['primary on surface', colors.primary, colors.surface],
+  ['danger on surface', colors.danger, colors.surface],
+];
+
+// Non-text UI that carries meaning: selected-plan border, radio, input borders, focus ring, meters.
+const nonTextPairs: [string, string, string][] = [
+  ['primary (selected plan, radio, meter) on surface', colors.primary, colors.surface],
+  ['primary (meter fill) on surfaceMuted track', colors.primary, colors.surfaceMuted],
+  ['borderStrong (input, radio) on surface', colors.borderStrong, colors.surface],
+  ['focus ring on surface', colors.focus, colors.surface],
+  ['danger (invalid input) on surface', colors.danger, colors.surface],
 ];
 
 describe('Copper & Cream contrast (WCAG AA)', () => {
   it.each(normalTextPairs)('%s ≥ 4.5:1', (_name, fg, bg) => {
     expect(contrast(fg, bg)).toBeGreaterThanOrEqual(AA_NORMAL);
+  });
+
+  it.each(nonTextPairs)('%s ≥ 3:1', (_name, fg, bg) => {
+    expect(contrast(fg, bg)).toBeGreaterThanOrEqual(AA_LARGE);
   });
 
   it('copperLight is decorative only: it fails AA for small text on cream', () => {

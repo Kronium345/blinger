@@ -1,46 +1,92 @@
 import type { BlingerApi } from '../blinger-api';
-import { ApiError, type AuthSession, type DiscoveryProfile, type SwipeDecision } from '../types';
+import { ApiError, type AuthSession, type CoachResult, type CoachSuggestion, type DiscoveryProfile, type SwipeDecision } from '../types';
 
+import { conversationCoachTemplates, datePlannerTemplates, profileCoachTemplates } from './coach-templates';
 import { DEMO_LIKED_YOU, DEMO_ME, DEMO_PROFILES } from './fixtures';
+import { createMembershipStore, type MembershipStore } from './membership-store';
 
 type MockOptions = {
   /** Simulated network latency in ms (0 in tests). */
   latencyMs?: number;
   profiles?: DiscoveryProfile[];
   likedYou?: Set<string>;
+  /** Shared with the mock billing client so simulated purchases reach the "server". */
+  membership?: MembershipStore;
+  /** The current session's access token; the mock reads the fictional user ID from it. */
+  getAccessToken?: () => string | null;
 };
 
 const DEFAULT_PAGE = 5;
+const MAX_COACH_INPUT = 1000;
+
+/** Mock tokens look like `mock.<userId>.<timestamp>`. Anything else is the default demo member. */
+export function mockUserIdFromToken(token: string | null | undefined) {
+  const parts = token?.split('.') ?? [];
+  return parts[0] === 'mock' && parts[1] ? parts[1] : DEMO_ME.id;
+}
 
 /**
  * In-memory stand-in for api-blinger. It follows the same rules the server will
- * (decided and blocked members leave discovery, reciprocal likes match, reports
- * are accepted), so screens behave the same when switched to the HTTP API.
- * State resets when the app restarts.
+ * (decided and blocked members leave discovery, reciprocal likes match, likes count against a
+ * daily allowance, premium actions re-check the plan, Spark Coach shares one monthly allowance),
+ * so screens behave the same when switched to the HTTP API. State is per account and resets
+ * when the app restarts.
  */
-export function createMockApi({ latencyMs = 250, profiles = DEMO_PROFILES, likedYou = DEMO_LIKED_YOU }: MockOptions = {}): BlingerApi {
-  const decided = new Map<string, SwipeDecision>();
-  const blocked = new Set<string>();
+export function createMockApi({
+  latencyMs = 250,
+  profiles = DEMO_PROFILES,
+  likedYou = DEMO_LIKED_YOU,
+  membership = createMembershipStore(),
+  getAccessToken = () => null,
+}: MockOptions = {}): BlingerApi {
+  const decidedByUser = new Map<string, Map<string, SwipeDecision>>();
+  const blockedByUser = new Map<string, Set<string>>();
   const reports: { targetId: string; reason: string }[] = [];
 
   const wait = () => (latencyMs > 0 ? new Promise((resolve) => setTimeout(resolve, latencyMs)) : Promise.resolve());
-
-  const visible = () => profiles.filter((p) => !decided.has(p.id) && !blocked.has(p.id));
-
-  const requireKnown = (targetId: string) => {
-    if (!profiles.some((p) => p.id === targetId)) {
-      throw new ApiError('That profile is no longer available.', 404, 'not_found');
-    }
+  const userId = () => mockUserIdFromToken(getAccessToken());
+  const decided = () => {
+    const id = userId();
+    if (!decidedByUser.has(id)) decidedByUser.set(id, new Map());
+    return decidedByUser.get(id)!;
+  };
+  const blocked = () => {
+    const id = userId();
+    if (!blockedByUser.has(id)) blockedByUser.set(id, new Set());
+    return blockedByUser.get(id)!;
   };
 
-  const demoSession = (provider: AuthSession['provider']): AuthSession => ({
-    accessToken: `demo-access-${Date.now()}`,
-    refreshToken: `demo-refresh-${Date.now()}`,
+  const visible = () => profiles.filter((p) => !decided().has(p.id) && !blocked().has(p.id));
+
+  const requireKnown = (targetId: string) => {
+    const profile = profiles.find((p) => p.id === targetId);
+    if (!profile || blocked().has(targetId)) {
+      throw new ApiError('That profile is no longer available.', 404, 'NOT_FOUND');
+    }
+    return profile;
+  };
+
+  const session = (provider: AuthSession['provider'], user: string): AuthSession => ({
+    accessToken: `mock.${user}.${Date.now()}`,
+    refreshToken: `mock-refresh.${user}.${Date.now()}`,
     expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-    userId: DEMO_ME.id,
+    userId: user,
     provider,
     isDemo: true,
   });
+
+  async function coach(input: string, run: () => CoachSuggestion[], capability?: 'aiDatePlanning'): Promise<CoachResult> {
+    await wait();
+    if (capability) membership.requireCapability(userId(), capability);
+    if (!input.trim()) throw new ApiError('Add a little text first.', 400, 'VALIDATION');
+    if (input.length > MAX_COACH_INPUT) throw new ApiError('That’s a bit long. Keep it under 1,000 characters.', 400, 'VALIDATION');
+    const id = userId();
+    // Reserve before the (simulated) provider call, commit only on a valid result.
+    membership.reserveAi(id);
+    const suggestions = run();
+    membership.commitAi(id);
+    return { requestId: `mock-${Date.now().toString(36)}`, suggestions, demo: true };
+  }
 
   return {
     auth: {
@@ -48,20 +94,38 @@ export function createMockApi({ latencyMs = 250, profiles = DEMO_PROFILES, liked
       // api-blinger's job (Apple/Google public keys); never do it on the device.
       async signInWithProvider(provider, idToken) {
         await wait();
-        if (!idToken) throw new ApiError('Sign-in was not completed.', 400, 'missing_token');
-        return demoSession(provider);
+        if (!idToken) throw new ApiError('Sign-in was not completed.', 400, 'MISSING_TOKEN');
+        return session(provider, `${provider}-member`);
       },
       async startDemoSession() {
         await wait();
-        return demoSession('demo');
+        return session('demo', DEMO_ME.id);
       },
       async refresh() {
         await wait();
-        return demoSession('demo');
+        return session('demo', userId());
       },
       async signOut() {
-        decided.clear();
-        blocked.clear();
+        // Server-side sign-out revokes the session; the member's data stays on the server.
+      },
+    },
+    users: {
+      async me() {
+        await wait();
+        const id = userId();
+        return { id, billingId: membership.billingIdFor(id) };
+      },
+      async deleteMe({ providerToken } = {}) {
+        await wait();
+        const id = userId();
+        // The server re-verifies the provider token (re-auth). The mock only checks one was sent
+        // for Apple/Google sessions; demo sessions have no provider.
+        if (!id.startsWith('demo') && !providerToken) {
+          throw new ApiError('Please confirm it’s you first.', 401, 'REAUTH_REQUIRED');
+        }
+        decidedByUser.delete(id);
+        blockedByUser.delete(id);
+        membership.forget(id);
       },
     },
     me: {
@@ -81,14 +145,54 @@ export function createMockApi({ latencyMs = 250, profiles = DEMO_PROFILES, liked
       },
     },
     likes: {
-      async decide(targetId, decision) {
+      async decide(targetId, action) {
         await wait();
         requireKnown(targetId);
-        if (blocked.has(targetId)) throw new ApiError('That profile is no longer available.', 404, 'not_found');
-        decided.set(targetId, decision);
-        const matched = decision === 'like' && likedYou.has(targetId);
+        const id = userId();
+        if (action === 'like') {
+          membership.consumeLike(id);
+          membership.clearLastPass(id);
+        } else {
+          membership.recordPass(id, targetId);
+        }
+        decided().set(targetId, action);
+        const matched = action === 'like' && likedYou.has(targetId);
         return matched ? { matched, matchId: `match-${targetId}` } : { matched };
       },
+      async received() {
+        await wait();
+        const pending = profiles.filter((p) => likedYou.has(p.id) && !decided().has(p.id) && !blocked().has(p.id));
+        return { count: pending.length, profiles: membership.canSeeIncomingLikes(userId()) ? pending : null };
+      },
+      async undo() {
+        await wait();
+        const targetId = membership.undo(userId());
+        // A block or report since the pass makes it ineligible (safety actions are never undone).
+        const profile = requireKnown(targetId);
+        decided().delete(targetId);
+        return { profile };
+      },
+    },
+    subscriptions: {
+      async get() {
+        await wait();
+        return membership.subscription(userId());
+      },
+      async sync() {
+        await wait();
+        return membership.sync(userId());
+      },
+    },
+    usage: {
+      async get() {
+        await wait();
+        return membership.usage(userId());
+      },
+    },
+    ai: {
+      profileCoach: (input) => coach(input.bio, () => profileCoachTemplates(input)),
+      conversationCoach: (input) => coach(input.context || input.sharedInterests.join(' '), () => conversationCoachTemplates(input)),
+      datePlanner: (input) => coach(input.area, () => datePlannerTemplates(input), 'aiDatePlanning'),
     },
     safety: {
       async report({ targetId, reason }) {
@@ -99,7 +203,8 @@ export function createMockApi({ latencyMs = 250, profiles = DEMO_PROFILES, liked
       async block(targetId) {
         await wait();
         requireKnown(targetId);
-        blocked.add(targetId);
+        blocked().add(targetId);
+        membership.clearLastPass(userId(), targetId);
       },
     },
   };

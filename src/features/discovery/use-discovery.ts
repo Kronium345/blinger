@@ -1,10 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
-import { HeartHandshake } from 'lucide-react-native';
-import { useCallback } from 'react';
+import { router } from 'expo-router';
+import { HeartHandshake, Undo2 } from 'lucide-react-native';
+import { useCallback, useState } from 'react';
 
-import type { DiscoveryProfile, Page, SwipeDecision } from '@/api';
+import { ApiError, type DiscoveryProfile, type Page, type SwipeDecision, type Usage } from '@/api';
 import { useSession } from '@/features/auth/session-provider';
+import { membershipKeys } from '@/features/membership/membership-provider';
+import { useMembership } from '@/features/membership/use-membership';
 import { showBanner } from '@/lib/notifications/banner';
 
 import { findCommonGround, type CommonGround } from './common-ground';
@@ -30,10 +33,29 @@ export function useRemoveFromDeck() {
   );
 }
 
+/** Puts a profile back on top of the deck (undo, or a like the server refused). */
+function usePutBackOnDeck() {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (profile: DiscoveryProfile) =>
+      queryClient.setQueryData<Page<DiscoveryProfile>>(discoveryKeys.deck, (page) =>
+        page ? { ...page, items: [profile, ...page.items.filter((p) => p.id !== profile.id)] } : { items: [profile], nextCursor: null },
+      ),
+    [queryClient],
+  );
+}
+
+const resetTime = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+
 export function useDiscovery() {
-  const { api } = useSession();
+  const { api, session } = useSession();
+  const userId = session?.userId ?? 'signed-out';
   const queryClient = useQueryClient();
   const removeFromDeck = useRemoveFromDeck();
+  const putBack = usePutBackOnDeck();
+  const { usage, subscription } = useMembership();
+  // The last pass in this session, so Undo can be offered right after it.
+  const [lastPass, setLastPass] = useState<DiscoveryProfile | null>(null);
 
   const me = useQuery({ queryKey: discoveryKeys.me, queryFn: () => api.me.getProfile() });
   const deck = useQuery({
@@ -43,6 +65,25 @@ export function useDiscovery() {
 
   const profiles = deck.data?.items ?? [];
   const { refetch } = deck;
+  // Unknown usage (still loading, offline) never blocks a like: the server has the final say.
+  const likesLeft = usage?.likes.remaining ?? null;
+  const canLike = likesLeft === null || likesLeft > 0;
+
+  const adjustLikes = useCallback(
+    (delta: number) =>
+      queryClient.setQueryData<Usage>(membershipKeys.usage(userId), (u) =>
+        u ? { ...u, likes: { ...u.likes, used: u.likes.used + delta, remaining: Math.max(0, u.likes.remaining - delta) } } : u,
+      ),
+    [queryClient, userId],
+  );
+
+  const explainLikeLimit = useCallback(() => {
+    const limit = usage?.likes.limit;
+    showBanner({
+      title: 'That’s today’s likes',
+      message: `You’ve used ${limit ? `all ${limit}` : 'today’s'} likes. More at ${usage ? resetTime(usage.likes.resetAt) : 'midnight UTC'}. Passing is unlimited.`,
+    });
+  }, [usage]);
 
   const decide = useMutation({
     mutationFn: ({ profile, decision }: { profile: DiscoveryProfile; decision: SwipeDecision }) =>
@@ -53,10 +94,18 @@ export function useDiscovery() {
         showBanner({ title: 'It’s mutual!', message: `You and ${profile.displayName} liked each other.`, icon: HeartHandshake });
       }
     },
-    onError: () => {
-      showBanner({ title: 'That didn’t save', message: 'Check your connection. The profile will come round again.' });
+    onError: (error, { profile, decision }) => {
+      // The server refused: the card comes back so nothing is silently lost.
+      putBack(profile);
+      if (decision === 'pass') setLastPass(null);
+      if (error instanceof ApiError && error.code === 'LIKE_LIMIT') {
+        explainLikeLimit();
+      } else {
+        showBanner({ title: 'That didn’t save', message: 'Check your connection and try again.' });
+      }
     },
     onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: membershipKeys.usage(userId) });
       // The server drops decided profiles, so a refetch tops the deck up with fresh ones.
       const remaining = queryClient.getQueryData<Page<DiscoveryProfile>>(discoveryKeys.deck)?.items.length ?? 0;
       if (remaining <= REFILL_AT) refetch();
@@ -67,10 +116,39 @@ export function useDiscovery() {
     (profile: DiscoveryProfile, decision: SwipeDecision) => {
       // Optimistic: the card leaves now; the request follows.
       removeFromDeck(profile.id);
+      if (decision === 'like') adjustLikes(1);
+      setLastPass(decision === 'pass' ? profile : null);
       decide.mutate({ profile, decision });
     },
-    [decide, removeFromDeck],
+    [adjustLikes, decide, removeFromDeck],
   );
+
+  const undo = useMutation({
+    mutationFn: () => api.likes.undo(),
+    onSuccess: ({ profile }) => {
+      putBack(profile);
+      setLastPass(null);
+      showBanner({ title: 'Brought back', message: `${profile.displayName} is back on top.`, icon: Undo2 });
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === 'PLUS_REQUIRED') {
+        router.push({ pathname: '/paywall', params: { reason: 'undo' } });
+        return;
+      }
+      setLastPass(null);
+      showBanner({ title: 'Can’t undo that', message: error instanceof ApiError ? error.message : 'Please try again.' });
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: membershipKeys.usage(userId) }),
+  });
+
+  const onUndo = useCallback(() => {
+    // Free members see what Undo is part of; the server re-checks the plan either way.
+    if (!subscription?.capabilities.undoPass) {
+      router.push({ pathname: '/paywall', params: { reason: 'undo' } });
+      return;
+    }
+    undo.mutate();
+  }, [subscription, undo]);
 
   const commonGroundFor = useCallback(
     (profile: DiscoveryProfile): CommonGround =>
@@ -86,5 +164,12 @@ export function useDiscovery() {
     refetch,
     onDecision,
     commonGroundFor,
+    canLike,
+    likesLeft,
+    likeLimit: usage?.likes.limit ?? null,
+    onLikeBlocked: explainLikeLimit,
+    canUndo: lastPass !== null,
+    undoing: undo.isPending,
+    onUndo,
   };
 }

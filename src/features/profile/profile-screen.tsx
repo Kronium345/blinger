@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { Bell, BellRing, LogOut, Sparkles } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { Bell, BellRing, LifeBuoy, LogOut, ShieldCheck, Sparkles, Trash2 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -9,6 +10,7 @@ import { Chip } from '@/components/ui/chip';
 import { Screen } from '@/components/ui/screen';
 import { AppText } from '@/components/ui/text';
 import { useSession } from '@/features/auth/session-provider';
+import { MembershipCard } from '@/features/membership/membership-card';
 import { showBanner } from '@/lib/notifications/banner';
 import { notificationPermission, requestNotificationPermission, type PermissionState } from '@/lib/notifications/notifications';
 import { colors, radius, spacing } from '@/theme';
@@ -70,6 +72,8 @@ export function ProfileScreen() {
           </AppText>
         </View>
 
+        <MembershipCard />
+
         <View style={styles.card}>
           <AppText variant="heading">Notifications</AppText>
           <AppText variant="caption" color="textMuted">
@@ -96,7 +100,20 @@ export function ProfileScreen() {
           />
         </View>
 
+        <View style={styles.card}>
+          <AppText variant="heading">Help and privacy</AppText>
+          <Button label="Support" variant="ghost" size="md" icon={LifeBuoy} onPress={() => router.push('/support')} />
+          <Button label="Privacy Policy" variant="ghost" size="md" icon={ShieldCheck} onPress={() => router.push('/privacy')} />
+        </View>
+
         <Button label="Sign out" variant="secondary" icon={LogOut} onPress={signOut} />
+        <Button
+          label="Delete account"
+          variant="ghost"
+          icon={Trash2}
+          accessibilityHint="Explains what is deleted before anything happens"
+          onPress={() => router.push('/account/delete')}
+        />
       </ScrollView>
     </Screen>
   );

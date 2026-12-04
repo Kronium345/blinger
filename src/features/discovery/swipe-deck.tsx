@@ -34,6 +34,9 @@ type SwipeDeckProps = {
   commonGroundFor: (profile: DiscoveryProfile) => CommonGround;
   onDecision: (profile: DiscoveryProfile, decision: SwipeDecision) => void;
   onSafety: (profile: DiscoveryProfile) => void;
+  /** False when today's likes are used up: a like springs back and `onLikeBlocked` explains why. */
+  canLike?: boolean;
+  onLikeBlocked?: () => void;
   ref?: Ref<SwipeDeckHandle>;
 };
 
@@ -45,7 +48,7 @@ const BEHIND_SCALE = 0.94;
  * about the committed decision. Like/Pass buttons and screen-reader actions do the same
  * thing as the gesture, so swiping is never required.
  */
-export function SwipeDeck({ profiles, commonGroundFor, onDecision, onSafety, ref }: SwipeDeckProps) {
+export function SwipeDeck({ profiles, commonGroundFor, onDecision, onSafety, canLike = true, onLikeBlocked = () => {}, ref }: SwipeDeckProps) {
   const { width } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
   // Mirror of the top card's horizontal offset; drives the card waiting behind it.
@@ -72,6 +75,8 @@ export function SwipeDeck({ profiles, commonGroundFor, onDecision, onSafety, ref
         topX={topX}
         width={width}
         reducedMotion={reducedMotion}
+        canLike={canLike}
+        onLikeBlocked={onLikeBlocked}
         onCommit={commit}
         accessibilityLabel={`${top.displayName}, ${top.age}, ${top.areaLabel}.${top.isFixture ? ' Fictional demo profile.' : ''}`}
       >
@@ -85,13 +90,15 @@ type TopCardProps = {
   topX: SharedValue<number>;
   width: number;
   reducedMotion: boolean;
+  canLike: boolean;
+  onLikeBlocked: () => void;
   onCommit: (decision: SwipeDecision) => void;
   accessibilityLabel: string;
   children: React.ReactNode;
   ref?: Ref<SwipeDeckHandle>;
 };
 
-function TopCard({ topX, width, reducedMotion, onCommit, accessibilityLabel, children, ref }: TopCardProps) {
+function TopCard({ topX, width, reducedMotion, canLike, onLikeBlocked, onCommit, accessibilityLabel, children, ref }: TopCardProps) {
   // Each top card owns its offset, so a departing card stays off-screen until it unmounts.
   const x = useSharedValue(0);
   const y = useSharedValue(0);
@@ -116,6 +123,10 @@ function TopCard({ topX, width, reducedMotion, onCommit, accessibilityLabel, chi
 
   const decide = (decision: SwipeDecision) => {
     if (decided.get()) return;
+    if (decision === 'like' && !canLike) {
+      onLikeBlocked();
+      return;
+    }
     if (reducedMotion) {
       // Reduced motion: no fly-off, the next card simply replaces this one.
       decided.set(true);
@@ -140,7 +151,10 @@ function TopCard({ topX, width, reducedMotion, onCommit, accessibilityLabel, chi
       'worklet';
       if (decided.get()) return;
       const decision = resolveSwipe(e.translationX, e.velocityX, width);
-      if (decision) {
+      if (decision === 'like' && !canLike) {
+        scheduleOnRN(onLikeBlocked);
+      }
+      if (decision && (decision === 'pass' || canLike)) {
         flyOut(decision);
       } else {
         x.set(withSpring(0, { ...motion.springSnapBack, velocity: e.velocityX }));

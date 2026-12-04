@@ -13,6 +13,8 @@ type SessionContextValue = {
   api: BlingerApi;
   signIn: (session: AuthSession) => Promise<void>;
   signOut: () => Promise<void>;
+  /** DELETE /users/me, then clears everything local. `providerToken` is the re-auth token. */
+  deleteAccount: (providerToken?: string) => Promise<void>;
 };
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -56,6 +58,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setStatus('signed-out');
   }, [queryClient, session?.isDemo]);
 
+  const deleteAccount = useCallback(
+    async (providerToken?: string) => {
+      const backend = session?.isDemo ? demoApi : api;
+      // Throws on failure so the screen can say so; nothing local is cleared until it succeeds.
+      await backend.users.deleteMe({ providerToken });
+      // The server has revoked every session, so there is nothing to sign out of remotely.
+      await clearSession();
+      setAccessToken(null);
+      queryClient.clear();
+      setSession(null);
+      setStatus('signed-out');
+    },
+    [queryClient, session?.isDemo],
+  );
+
   const value = useMemo<SessionContextValue>(
     () => ({
       status,
@@ -63,8 +80,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       api: session?.isDemo ? demoApi : api,
       signIn,
       signOut,
+      deleteAccount,
     }),
-    [status, session, signIn, signOut],
+    [status, session, signIn, signOut, deleteAccount],
   );
 
   return <SessionContext value={value}>{children}</SessionContext>;

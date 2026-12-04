@@ -6,5 +6,6 @@ export function useGoogleSignIn() {
     isAvailable: false,
     isSigningIn: false,
     signIn: async (): Promise<AuthSession | null> => null,
+    reauthenticate: async (): Promise<string | null> => null,
   };
 }

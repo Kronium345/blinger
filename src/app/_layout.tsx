@@ -11,6 +11,7 @@ import { useDeviceContext } from 'twrnc';
 import { BrandedLoadingScreen } from '@/components/brand/branded-loading-screen';
 import { DynamicNotificationsHost } from '@/components/dynamic-notifications-host';
 import { SessionProvider, useSession } from '@/features/auth/session-provider';
+import { MembershipProvider } from '@/features/membership/membership-provider';
 import { queryClient } from '@/lib/query-client';
 import { colors, tw } from '@/theme';
 
@@ -40,9 +41,11 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <SessionProvider>
-            <DynamicNotificationsHost>
-              <RootStack />
-            </DynamicNotificationsHost>
+            <MembershipProvider>
+              <DynamicNotificationsHost>
+                <RootStack />
+              </DynamicNotificationsHost>
+            </MembershipProvider>
           </SessionProvider>
         </QueryClientProvider>
       </SafeAreaProvider>
@@ -85,6 +88,8 @@ function RootStack() {
         </Stack.Protected>
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="paywall" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="legal/[doc]" options={{ presentation: 'modal' }} />
           <Stack.Screen
             name="safety/[profileId]"
             options={{
@@ -94,7 +99,12 @@ function RootStack() {
               contentStyle: { backgroundColor: colors.background },
             }}
           />
+          <Stack.Screen name="account/delete" options={{ presentation: 'modal' }} />
         </Stack.Protected>
+        {/* Public pages: the stores link to these, so they work signed out and on the web. */}
+        <Stack.Screen name="support" />
+        <Stack.Screen name="privacy" />
+        <Stack.Screen name="delete-account" />
       </Stack>
     </View>
   );

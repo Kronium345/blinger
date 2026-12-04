@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { CircleUser, Heart, Sparkles } from 'lucide-react-native';
+import { CircleUser, Heart, Sparkles, WandSparkles } from 'lucide-react-native';
 
 import { colors, iconSize } from '@/theme';
 
@@ -22,6 +22,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="discover" options={{ title: 'Discover', tabBarIcon: ({ color }) => <Sparkles size={iconSize.lg} color={color} /> }} />
       <Tabs.Screen name="matches" options={{ title: 'Matches', tabBarIcon: ({ color }) => <Heart size={iconSize.lg} color={color} /> }} />
+      <Tabs.Screen name="coach" options={{ title: 'Coach', tabBarIcon: ({ color }) => <WandSparkles size={iconSize.lg} color={color} /> }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: ({ color }) => <CircleUser size={iconSize.lg} color={color} /> }} />
     </Tabs>
   );
