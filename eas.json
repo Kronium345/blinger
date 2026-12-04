@@ -11,7 +11,7 @@
         "env": {
           "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a"
         },
-        "gradleCommand": ":app:assembleDebug --max-workers=2"
+        "gradleCommand": ":app:assembleDebug --max-workers=1 --no-parallel -Pkotlin.compiler.execution.strategy=in-process"
       }
     },
     "preview": {
@@ -20,7 +20,7 @@
         "env": {
           "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a"
         },
-        "gradleCommand": ":app:assembleRelease --max-workers=2"
+        "gradleCommand": ":app:assembleRelease --max-workers=1 --no-parallel -Pkotlin.compiler.execution.strategy=in-process"
       },
       "env": {
         "EXPO_PUBLIC_DATA_SOURCE": "api",
@@ -35,7 +35,7 @@
         "env": {
           "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a"
         },
-        "gradleCommand": ":app:bundleRelease --max-workers=2"
+        "gradleCommand": ":app:bundleRelease --max-workers=1 --no-parallel -Pkotlin.compiler.execution.strategy=in-process"
       },
       "env": {
         "EXPO_PUBLIC_DATA_SOURCE": "api",

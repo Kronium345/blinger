@@ -5,14 +5,20 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
 import { AppText } from '@/components/ui/text';
 import { spacing } from '@/theme';
+import { useTabBarClearance } from '@/components/ui/tab-bar-clearance';
 
 import { LikesYou } from './likes-you';
 
 // Matches and chat arrive with api-blinger (matches, messages, Break the Ice prompts).
 export function MatchesScreen() {
+  const clearance = useTabBarClearance();
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: clearance }]}
+        contentInsetAdjustmentBehavior="never"
+        showsVerticalScrollIndicator={false}
+      >
         <AppText variant="title">Matches</AppText>
         <LikesYou />
         <EmptyState
@@ -25,4 +31,4 @@ export function MatchesScreen() {
   );
 }
 
-const styles = StyleSheet.create({ content: { gap: spacing.lg, paddingVertical: spacing.md, paddingBottom: spacing.xxxl } });
+const styles = StyleSheet.create({ content: { gap: spacing.lg, paddingTop: spacing.md } });

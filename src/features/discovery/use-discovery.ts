@@ -119,6 +119,8 @@ export function useDiscovery() {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: membershipKeys.usage(userId) });
+      // Liking someone who liked you makes a match, so "Likes you" on the Matches tab must recount.
+      queryClient.invalidateQueries({ queryKey: membershipKeys.received(userId) });
       // The server drops decided profiles, so a refetch tops the deck up with fresh ones.
       const remaining = queryClient.getQueryData<Page<DiscoveryProfile>>(discoveryKeys.deck)?.items.length ?? 0;
       if (remaining <= REFILL_AT) refetch();
@@ -159,7 +161,10 @@ export function useDiscovery() {
             : 'Please try again.',
       });
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: membershipKeys.usage(userId) }),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: membershipKeys.usage(userId) });
+      queryClient.invalidateQueries({ queryKey: membershipKeys.received(userId) });
+    },
   });
 
   const onUndo = useCallback(() => {

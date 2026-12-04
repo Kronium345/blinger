@@ -16,6 +16,7 @@ import { OptionChips } from './option-chips';
 import { SuggestionList } from './suggestion-list';
 import { useCoachRequest } from './use-coach';
 import { allInterests } from '@/features/onboarding/rules/interests';
+import { useTabBarClearance } from '@/components/ui/tab-bar-clearance';
 
 const TONES: { value: CoachTone; label: string }[] = [
   { value: 'warm', label: 'Warm' },
@@ -25,6 +26,7 @@ const TONES: { value: CoachTone; label: string }[] = [
 ];
 
 export function ProfileStudioScreen() {
+  const clearance = useTabBarClearance();
   const { api } = useSession();
   const me = useQuery({ queryKey: ['me'], queryFn: () => api.me.getProfile() });
   // Starts from the saved profile bio until the member types; never saved back automatically.
@@ -38,7 +40,11 @@ export function ProfileStudioScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: clearance }]}
+        contentInsetAdjustmentBehavior="never"
+        keyboardShouldPersistTaps="handled"
+      >
         <AppText variant="body" color="textMuted">
           Write a rough bio and pick a tone. You’ll get a few versions to edit. Nothing changes on your profile unless you
           paste it there yourself.
@@ -74,4 +80,4 @@ export function ProfileStudioScreen() {
   );
 }
 
-const styles = StyleSheet.create({ content: { gap: spacing.lg, paddingVertical: spacing.md, paddingBottom: spacing.xxxl } });
+const styles = StyleSheet.create({ content: { gap: spacing.lg, paddingTop: spacing.md } });

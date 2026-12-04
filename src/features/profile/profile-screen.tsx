@@ -16,10 +16,12 @@ import { myProfileKey } from '@/features/onboarding/use-onboarding-status';
 import { showBanner } from '@/lib/notifications/banner';
 import { notificationPermission, requestNotificationPermission, type PermissionState } from '@/lib/notifications/notifications';
 import { colors, radius, spacing } from '@/theme';
+import { useTabBarClearance } from '@/components/ui/tab-bar-clearance';
 
 const PROVIDER_LABEL = { apple: 'Apple', google: 'Google', demo: 'Demo' } as const;
 
 export function ProfileScreen() {
+  const clearance = useTabBarClearance();
   const { session, api, signOut } = useSession();
   const me = useQuery({ queryKey: myProfileKey, queryFn: () => api.me.getProfile() });
   const [permission, setPermission] = useState<PermissionState | null>(null);
@@ -40,7 +42,11 @@ export function ProfileScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: clearance }]}
+        contentInsetAdjustmentBehavior="never"
+        showsVerticalScrollIndicator={false}
+      >
         <AppText variant="title">Profile</AppText>
 
         <View style={styles.card}>
@@ -135,7 +141,7 @@ export function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing.lg, paddingVertical: spacing.md, paddingBottom: spacing.xxxl },
+  content: { gap: spacing.lg, paddingTop: spacing.md },
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm },
   section: { marginTop: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },

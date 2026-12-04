@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Screen } from '@/components/ui/screen';
 import { AppText } from '@/components/ui/text';
 import { colors, iconSize, radius, spacing, touchTarget } from '@/theme';
+import { useTabBarClearance } from '@/components/ui/tab-bar-clearance';
 
 import { AllowanceCard } from './allowance-card';
 
@@ -34,9 +35,14 @@ const TOOLS: Tool[] = [
 
 /** Spark Coach: optional helpers that suggest, never send. One shared monthly allowance. */
 export function CoachHomeScreen() {
+  const clearance = useTabBarClearance();
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: clearance }]}
+        contentInsetAdjustmentBehavior="never"
+        showsVerticalScrollIndicator={false}
+      >
         <AppText variant="title">Spark Coach</AppText>
         <AppText variant="body" color="textMuted">
           Suggestions you can edit, copy or ignore. Spark Coach never messages anyone for you and never invents people.
@@ -86,7 +92,7 @@ function ToolRow({ tool }: { tool: Tool }) {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing.md, paddingVertical: spacing.md, paddingBottom: spacing.xxxl },
+  content: { gap: spacing.md, paddingTop: spacing.md },
   flex: { flex: 1, gap: 2 },
   tool: {
     flexDirection: 'row',

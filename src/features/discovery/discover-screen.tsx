@@ -11,11 +11,13 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
 import { AppText } from '@/components/ui/text';
 import { colors, elevation, motion, radius, spacing, touchTarget } from '@/theme';
+import { useTabBarClearance } from '@/components/ui/tab-bar-clearance';
 
 import { SwipeDeck, type SwipeDeckHandle } from './swipe-deck';
 import { useDiscovery } from './use-discovery';
 
 export function DiscoverScreen() {
+  const clearance = useTabBarClearance();
   const { profiles, status, isRefetching, refetch, onDecision, commonGroundFor, canLike, likesLeft, likeLimit, onLikeBlocked, canUndo, undoing, onUndo } =
     useDiscovery();
   const deck = useRef<SwipeDeckHandle>(null);
@@ -84,7 +86,8 @@ export function DiscoverScreen() {
   }
 
   return (
-    <Screen>
+    // Like/Pass sit just above the floating tab bar (smaller gap than scroll screens: the deck needs the height).
+    <Screen style={{ paddingBottom: clearance - spacing.lg }}>
       <View style={styles.header}>
         <BlingerBrandHeader />
       </View>

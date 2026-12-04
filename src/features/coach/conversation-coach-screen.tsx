@@ -16,6 +16,7 @@ import { OptionChips } from './option-chips';
 import { SuggestionList } from './suggestion-list';
 import { useCoachRequest } from './use-coach';
 import { allInterests } from '@/features/onboarding/rules/interests';
+import { useTabBarClearance } from '@/components/ui/tab-bar-clearance';
 
 const KINDS: { value: Kind; label: string }[] = [
   { value: 'opener', label: 'An opener' },
@@ -23,6 +24,7 @@ const KINDS: { value: Kind; label: string }[] = [
 ];
 
 export function ConversationCoachScreen() {
+  const clearance = useTabBarClearance();
   const { api } = useSession();
   const me = useQuery({ queryKey: ['me'], queryFn: () => api.me.getProfile() });
   const [kind, setKind] = useState<Kind>('opener');
@@ -33,7 +35,11 @@ export function ConversationCoachScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: clearance }]}
+        contentInsetAdjustmentBehavior="never"
+        keyboardShouldPersistTaps="handled"
+      >
         <AppText variant="body" color="textMuted">
           Describe the moment in your own words. Don’t paste anyone’s private details. Suggestions are for you to edit and
           send yourself; Spark Coach never sends messages.
@@ -69,4 +75,4 @@ export function ConversationCoachScreen() {
   );
 }
 
-const styles = StyleSheet.create({ content: { gap: spacing.lg, paddingVertical: spacing.md, paddingBottom: spacing.xxxl } });
+const styles = StyleSheet.create({ content: { gap: spacing.lg, paddingTop: spacing.md } });

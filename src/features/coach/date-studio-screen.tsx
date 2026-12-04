@@ -20,6 +20,7 @@ import { OptionChips } from './option-chips';
 import { SuggestionList } from './suggestion-list';
 import { useCoachRequest } from './use-coach';
 import { allInterests } from '@/features/onboarding/rules/interests';
+import { useTabBarClearance } from '@/components/ui/tab-bar-clearance';
 
 const BUDGETS: { value: DateBudget; label: string }[] = [
   { value: 'under-15', label: 'Under £15' },
@@ -36,11 +37,16 @@ const SAFETY = [
 ];
 
 export function DateStudioScreen() {
+  const clearance = useTabBarClearance();
   const { subscription } = useMembership();
   const aiAllowed = subscription?.capabilities.aiDatePlanner ?? false;
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: clearance }]}
+        contentInsetAdjustmentBehavior="never"
+        keyboardShouldPersistTaps="handled"
+      >
         <ManualPlanner />
         {aiAllowed ? <AiDateIdeas /> : <PlusDateIdeas />}
       </ScrollView>
@@ -170,7 +176,7 @@ function AiDateIdeas() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing.lg, paddingVertical: spacing.md, paddingBottom: spacing.xxxl },
+  content: { gap: spacing.lg, paddingTop: spacing.md },
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md },
   flex: { flex: 1 },
   check: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: touchTarget },
