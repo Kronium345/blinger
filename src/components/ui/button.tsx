@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { cubicBezier } from 'react-native-reanimated';
 
 import { colors, iconSize, motion, radius, spacing, touchTarget, type ColorToken } from '@/theme';
 
@@ -53,6 +53,7 @@ export function Button({ label, variant = 'primary', size = 'lg', icon: Icon, le
       <Animated.View
         style={[
           styles.base,
+          pressTransition,
           size === 'lg' ? styles.lg : styles.md,
           v.bg && { backgroundColor: colors[v.bg] },
           v.border && { borderWidth: 1.5, borderColor: colors[v.border] },
@@ -75,6 +76,14 @@ export function Button({ label, variant = 'primary', size = 'lg', icon: Icon, le
   );
 }
 
+// Reanimated CSS transition, kept out of StyleSheet.create (whose types only allow string easings).
+// Native Reanimated accepts only named easings as strings, so the curve must come from cubicBezier().
+const pressTransition = {
+  transitionProperty: 'transform',
+  transitionDuration: `${motion.press.durationMs}ms`,
+  transitionTimingFunction: cubicBezier(...motion.easeOut),
+} as const;
+
 const styles = StyleSheet.create({
   base: {
     alignItems: 'center',
@@ -82,9 +91,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     paddingHorizontal: spacing.xl,
     transform: [{ scale: 1 }],
-    transitionProperty: 'transform',
-    transitionDuration: `${motion.press.durationMs}ms`,
-    transitionTimingFunction: `cubic-bezier(${motion.easeOut.join(', ')})`,
   },
   md: { minHeight: touchTarget },
   lg: { minHeight: Math.max(touchTarget, 54) },
