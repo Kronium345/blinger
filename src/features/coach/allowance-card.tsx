@@ -13,7 +13,8 @@ const resetDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, {
 export function AllowanceCard({ compact = false }: { compact?: boolean }) {
   const { usage, isPlus } = useMembership();
   if (!usage) return null;
-  const { ai } = usage;
+  const ai = usage.quotas.sparkCoach.monthly;
+  const daily = usage.quotas.sparkCoach.daily;
   const pct = ai.limit > 0 ? Math.min(1, ai.used / ai.limit) : 1;
 
   return (
@@ -34,14 +35,9 @@ export function AllowanceCard({ compact = false }: { compact?: boolean }) {
       <View style={styles.track}>
         <View style={[styles.fill, { width: `${pct * 100}%` }]} />
       </View>
-      {ai.daily ? (
+      {daily ? (
         <AppText variant="caption" color="textMuted">
-          {ai.daily.remaining} of {ai.daily.limit} left today
-        </AppText>
-      ) : null}
-      {!usage.aiAvailable ? (
-        <AppText variant="caption" color="danger">
-          Spark Coach is unavailable right now. Nothing will be charged.
+          {daily.remaining} of {daily.limit} left today
         </AppText>
       ) : null}
       {!isPlus && !compact ? (

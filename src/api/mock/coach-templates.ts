@@ -1,4 +1,4 @@
-import type { CoachSuggestion, ConversationCoachInput, DateBudget, DatePlannerInput, ProfileCoachInput } from '../types';
+import { isReplyContext, type CoachSuggestion, type ConversationCoachInput, type DatePlannerInput, type ProfileCoachInput } from '../types';
 
 /**
  * Deterministic stand-ins for Spark Coach output while no AI provider is connected. Like the real
@@ -19,10 +19,11 @@ export function profileCoachTemplates({ bio, interests, tone }: ProfileCoachInpu
   const base = clean(bio);
   const lead = firstSentence(base) || 'I’m new here and keen to meet people who share my interests.';
   const things = lower(interests.slice(0, 3));
-  const opener = { warm: 'Happiest when', playful: 'Ask me about', direct: 'Into' }[tone];
+  const opener = { warm: 'Happiest when', playful: 'Ask me about', thoughtful: 'Most at home with', direct: 'Into' }[tone];
   const close = {
     warm: 'Looking for someone kind to share it with.',
     playful: 'Bonus points if you have a strong opinion about one of them.',
+    thoughtful: 'Hoping to meet someone curious about the same things.',
     direct: 'Looking for someone who wants the same.',
   }[tone];
 
@@ -48,11 +49,13 @@ export function profileCoachTemplates({ bio, interests, tone }: ProfileCoachInpu
   return options;
 }
 
-export function conversationCoachTemplates({ context, sharedInterests, kind }: ConversationCoachInput): CoachSuggestion[] {
+export function conversationCoachTemplates({ context: raw, sharedInterests }: ConversationCoachInput): CoachSuggestion[] {
+  const reply = isReplyContext(raw);
+  const context = reply ? raw.replace(/^They wrote: /, '') : raw;
   const shared = lower(sharedInterests);
   const topic = shared[0];
   const ctx = firstSentence(context);
-  if (kind === 'reply') {
+  if (reply) {
     return [
       {
         id: id('convo'),
@@ -80,12 +83,6 @@ export function conversationCoachTemplates({ context, sharedInterests, kind }: C
   ];
 }
 
-const BUDGET_LABEL: Record<DateBudget, string> = {
-  'under-15': 'about £0–15 each',
-  '15-30': 'about £15–30 each',
-  '30-60': 'about £30–60 each',
-  '60-plus': 'about £60+ each',
-};
 
 const IDEAS: { match: RegExp; title: string; description: string }[] = [
   { match: /coffee|tea|brunch/, title: 'Coffee and a walk', description: 'Meet at a busy café, then a short walk somewhere public.' },
@@ -98,7 +95,8 @@ const IDEAS: { match: RegExp; title: string; description: string }[] = [
   { match: /game|board|quiz/, title: 'Board game café', description: 'A couple of rounds at a board game café or pub quiz.' },
 ];
 
-export function datePlannerTemplates({ area, budget, interests, accessibility }: DatePlannerInput): CoachSuggestion[] {
+export function datePlannerTemplates({ area, budgetPerPerson, interests, accessibilityNeeds: accessibility }: DatePlannerInput): CoachSuggestion[] {
+  const symbol = budgetPerPerson.currency === 'EUR' ? '€' : '£';
   const text = lower(interests).join(' ');
   const picked = IDEAS.filter((i) => i.match.test(text)).slice(0, 3);
   const fallback = [IDEAS[0], IDEAS[2], IDEAS[3]];
@@ -107,7 +105,7 @@ export function datePlannerTemplates({ area, budget, interests, accessibility }:
   return ideas.map((idea) => ({
     id: id('date'),
     text: `${idea.title} in ${place}. ${idea.description}`,
-    estimatedCost: `Estimate: ${BUDGET_LABEL[budget]}`,
+    estimatedCost: `Estimate: up to about ${symbol}${budgetPerPerson.amount} each`,
     note: accessibility?.trim()
       ? `Check the venue meets: ${clean(accessibility).slice(0, 80)}. Pick somewhere public and tell a friend your plans.`
       : 'Pick somewhere public and tell a friend your plans.',

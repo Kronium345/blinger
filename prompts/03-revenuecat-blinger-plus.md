@@ -148,7 +148,7 @@ Docs (README env vars, `.env.example`, `assets/ATTRIBUTIONS.md` if any assets ar
 - App Store and Play sandbox testing needs the owner's store setup and is listed under "You need to".
 
 ## AGENTS.md updates
-None in this change (the brief forbids editing AGENTS.md). Proposed for later: a "Membership" project decision covering the billing port, server-only authority, identity rules and paywall honesty rules, and the 4-tab navigation.
+Applied on 2026-12-04 (Project decisions: Navigation, Data, Auth, Membership, Legal and store).
 
 ## Result
 Built steps 1–7; step 8 checks below. All work uses the mock server and simulated store by default.

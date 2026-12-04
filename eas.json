@@ -19,6 +19,11 @@
         "env": {
           "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a"
         }
+      },
+      "env": {
+        "EXPO_PUBLIC_DATA_SOURCE": "api",
+        "EXPO_PUBLIC_API_URL": "https://api-blinger.onrender.com",
+        "EXPO_PUBLIC_BILLING_SOURCE": "revenuecat"
       }
     },
     "production": {
@@ -28,6 +33,11 @@
         "env": {
           "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a"
         }
+      },
+      "env": {
+        "EXPO_PUBLIC_DATA_SOURCE": "api",
+        "EXPO_PUBLIC_API_URL": "https://api-blinger.onrender.com",
+        "EXPO_PUBLIC_BILLING_SOURCE": "revenuecat"
       }
     }
   },

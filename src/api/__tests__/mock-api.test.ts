@@ -37,12 +37,12 @@ describe('mock API', () => {
   it('matches only on a like of someone who liked you', async () => {
     const api = createMockApi({ latencyMs: 0, likedYou: new Set(['demo-01']) });
     await expect(api.likes.decide('demo-01', 'like')).resolves.toEqual({ matched: true, matchId: 'match-demo-01' });
-    await expect(api.likes.decide('demo-02', 'like')).resolves.toEqual({ matched: false });
+    await expect(api.likes.decide('demo-02', 'like')).resolves.toEqual({ matched: false, matchId: null });
   });
 
   it('a pass never matches, even if they liked you', async () => {
     const api = createMockApi({ latencyMs: 0, likedYou: new Set(['demo-01']) });
-    await expect(api.likes.decide('demo-01', 'pass')).resolves.toEqual({ matched: false });
+    await expect(api.likes.decide('demo-01', 'pass')).resolves.toEqual({ matched: false, matchId: null });
   });
 
   it('blocking removes the profile and rejects later decisions', async () => {

@@ -1,19 +1,24 @@
 import type { BlingerApi } from './blinger-api';
 import { createHttpApi } from './http/http-api';
-import { createMockApi } from './mock/mock-api';
 import { createMembershipStore } from './mock/membership-store';
+import { createMockApi } from './mock/mock-api';
+import { resolveApiUrl } from './server-url';
+import { sessionBridge } from './session-bridge';
 
 export type { BlingerApi } from './blinger-api';
+export { sessionBridge, type SessionEvent } from './session-bridge';
 export * from './types';
 
-/** "mock" (default) or "api". Set EXPO_PUBLIC_DATA_SOURCE in .env.local. */
+/**
+ * "api" (api-blinger) or "mock" (fictional fixtures, no network). `.env.development` and
+ * `.env.production` set "api"; `.env.local` may override. Unset means mock.
+ */
 export const dataSource: 'mock' | 'api' = process.env.EXPO_PUBLIC_DATA_SOURCE === 'api' ? 'api' : 'mock';
 
-let accessToken: string | null = null;
-
-/** Called by the session provider whenever the session changes. */
-export function setAccessToken(token: string | null) {
-  accessToken = token;
+/** Which provider the signed-in session came from (the server's session doesn't say). */
+let currentProvider: 'apple' | 'google' = 'google';
+export function setCurrentProvider(provider: 'apple' | 'google') {
+  currentProvider = provider;
 }
 
 /**
@@ -22,22 +27,13 @@ export function setAccessToken(token: string | null) {
  */
 export const mockMembership = createMembershipStore();
 
-const mock = createMockApi({ membership: mockMembership, getAccessToken: () => accessToken });
-
-function selectApi(): BlingerApi {
-  if (dataSource === 'api') {
-    const baseUrl = process.env.EXPO_PUBLIC_API_URL;
-    if (!baseUrl) {
-      console.warn('[api] EXPO_PUBLIC_DATA_SOURCE=api but EXPO_PUBLIC_API_URL is empty; using mock data.');
-      return mock;
-    }
-    return createHttpApi({ baseUrl, getAccessToken: () => accessToken });
-  }
-  return mock;
-}
+const mock = createMockApi({ membership: mockMembership, getAccessToken: () => sessionBridge.accessToken() });
 
 /** The real or mock backend, chosen once at start-up. Screens import only this. */
-export const api: BlingerApi = selectApi();
+export const api: BlingerApi =
+  dataSource === 'api'
+    ? createHttpApi({ baseUrl: resolveApiUrl(), session: sessionBridge, currentProvider: () => currentProvider })
+    : mock;
 
 /** Demo sessions always use fixtures, even when the HTTP API is configured. */
 export const demoApi: BlingerApi = mock;

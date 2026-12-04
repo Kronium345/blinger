@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import type { Capabilities } from '@/api';
+import type { PlanEntry } from '@/api';
 import { BlingerLogo } from '@/components/brand/blinger-logo';
 import { Button } from '@/components/ui/button';
 import { AppText } from '@/components/ui/text';
@@ -18,19 +18,29 @@ import { useBillingPlans, useManageSubscription, useMembership, usePurchase } fr
 /** Why the paywall opened, so the matching benefit can lead. Never shown as pressure copy. */
 type Reason = 'likes' | 'undo' | 'likes-you' | 'coach' | 'date-studio' | 'profile';
 
-function benefits(plus: Capabilities, free: Capabilities, reason?: Reason) {
-  const items: { key: Reason | 'other'; text: string }[] = [
-    { key: 'likes', text: `${plus.dailyLikes} likes a day (Free: ${free.dailyLikes})` },
-  ];
-  if (plus.incomingLikes) items.push({ key: 'likes-you', text: 'See everyone who has liked you' });
-  if (plus.undoPass) items.push({ key: 'undo', text: `Undo an accidental pass, up to ${plus.undoPerDay} a day` });
-  if (plus.curatedDiscovery) items.push({ key: 'other', text: 'More curated introductions in Discover' });
-  if (plus.enhancedCommonGround) items.push({ key: 'other', text: 'Fuller Common Ground explanations' });
-  items.push({
-    key: 'coach',
-    text: `${plus.aiMonthly} Spark Coach requests a month${plus.aiDaily ? `, up to ${plus.aiDaily} a day` : ''} (Free: ${free.aiMonthly})`,
-  });
-  if (plus.aiDatePlanning && !free.aiDatePlanning) items.push({ key: 'date-studio', text: 'AI date ideas in Date Studio' });
+/** Benefit lines from the server's plan catalog; only what Plus actually adds is listed. */
+export function benefits(plus: PlanEntry, free: PlanEntry, reason?: Reason) {
+  const items: { key: Reason | 'other'; text: string }[] = [];
+  const likes = { plus: plus.limits.likes.daily, free: free.limits.likes.daily };
+  if (likes.plus !== undefined && likes.free !== undefined && likes.plus > likes.free) {
+    items.push({ key: 'likes', text: `${likes.plus} likes a day (Free: ${likes.free})` });
+  }
+  if (plus.capabilities.incomingLikesList) items.push({ key: 'likes-you', text: 'See everyone who has liked you' });
+  if (plus.capabilities.undoLastPass) {
+    const perDay = plus.limits.undo.daily;
+    items.push({ key: 'undo', text: `Undo an accidental pass${perDay ? `, up to ${perDay} a day` : ''}` });
+  }
+  if (plus.capabilities.expandedCuratedQueue) items.push({ key: 'other', text: 'More introductions in each Discover batch' });
+  const coach = plus.limits.sparkCoach;
+  if (coach.monthly !== undefined) {
+    items.push({
+      key: 'coach',
+      text: `${coach.monthly} Spark Coach requests a month${coach.daily ? `, up to ${coach.daily} a day` : ''}${
+        free.limits.sparkCoach.monthly !== undefined ? ` (Free: ${free.limits.sparkCoach.monthly})` : ''
+      }`,
+    });
+  }
+  if (plus.capabilities.aiDatePlanner && !free.capabilities.aiDatePlanner) items.push({ key: 'date-studio', text: 'AI date ideas in Date Studio' });
   // Lead with what the member was trying to do; the rest keep their order.
   return reason ? [...items.filter((i) => i.key === reason), ...items.filter((i) => i.key !== reason)] : items;
 }

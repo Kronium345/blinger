@@ -1,14 +1,56 @@
 import type { BlingerApi } from '../blinger-api';
-import { ApiError, type AuthSession } from '../types';
+import type { SessionEvent } from '../session-bridge';
+import {
+  ApiError,
+  type AuthProvider,
+  type AuthSession,
+  type CoachResult,
+  type CoachSuggestion,
+  type DecisionResult,
+  type DiscoveryProfile,
+  type MyProfile,
+  type Page,
+  type ReceivedLikes,
+  type Subscription,
+  type Usage,
+  type UserAccount,
+} from '../types';
 
 type HttpOptions = {
-  /** api-blinger origin, e.g. https://api.example.com (the client adds /api/v1). */
+  /** api-blinger origin, e.g. https://api-blinger.onrender.com (the client adds /api/v1). */
   baseUrl: string;
-  /** Returns the current access token, or null when signed out. */
-  getAccessToken: () => string | null;
+  session: {
+    accessToken: () => string | null;
+    refreshToken: () => string | null;
+    emit: (event: SessionEvent) => void;
+  };
+  /** Which provider the current session came from (kept across refreshes). */
+  currentProvider?: () => Exclude<AuthProvider, 'demo'>;
+  fetchImpl?: typeof fetch;
 };
 
-type ErrorBody = { error?: { message?: string; code?: string; requestId?: string } };
+type ErrorBody = { error?: { message?: string; code?: string; requestId?: string; details?: unknown } };
+
+/** POST /auth/:provider and /auth/refresh response. */
+export type ServerSession = {
+  accessToken: string;
+  accessTokenExpiresAt: string;
+  refreshToken: string;
+  refreshTokenExpiresAt: string;
+  tokenType: 'Bearer';
+  userId: string;
+};
+
+export function toAuthSession(s: ServerSession, provider: Exclude<AuthProvider, 'demo'>): AuthSession {
+  return {
+    accessToken: s.accessToken,
+    refreshToken: s.refreshToken,
+    expiresAt: s.accessTokenExpiresAt,
+    userId: s.userId,
+    provider,
+    isDemo: false,
+  };
+}
 
 /** Random key for retry-safe mutations (likes, AI). Not a secret, so Math.random is fine. */
 export function idempotencyKey() {
@@ -18,12 +60,75 @@ export function idempotencyKey() {
   });
 }
 
+// --- Spark Coach outputs → the app's suggestion list ---------------------------------------
+type ProfileCoachOut = { options: { text: string; explanation: string }[] };
+type ConversationCoachOut = { suggestions: string[] };
+type DatePlannerOut = { ideas: { title: string; description: string; estimatedCostPerPerson: string }[] };
+
+const coachResult = (suggestions: CoachSuggestion[]): CoachResult => ({
+  requestId: idempotencyKey(),
+  suggestions,
+  demo: false,
+});
+export const mapProfileCoach = (o: ProfileCoachOut) =>
+  coachResult(o.options.map((x, i) => ({ id: `p${i}`, text: x.text, note: x.explanation })));
+export const mapConversationCoach = (o: ConversationCoachOut) =>
+  coachResult(o.suggestions.map((text, i) => ({ id: `c${i}`, text })));
+export const mapDatePlanner = (o: DatePlannerOut) =>
+  coachResult(o.ideas.map((x, i) => ({ id: `d${i}`, text: `${x.title}: ${x.description}`, estimatedCost: x.estimatedCostPerPerson })));
+
 /**
  * api-blinger client. Base path `/api/v1`; success bodies are `{ data, meta? }`, errors are
- * `{ error: { code, message, requestId } }` (codes UPPER_SNAKE). No secrets live here.
+ * `{ error: { code, message, details?, requestId } }`. An expired access token is refreshed once
+ * (one refresh shared by concurrent requests) and the request retried; if the server ends the
+ * session, the session provider is told to sign out. No secrets live here.
  */
-export function createHttpApi({ baseUrl, getAccessToken }: HttpOptions): BlingerApi {
+export function createHttpApi({ baseUrl, session, currentProvider = () => 'google', fetchImpl = fetch }: HttpOptions): BlingerApi {
   const root = `${baseUrl.replace(/\/+$/, '').replace(/\/api\/v1$/, '')}/api/v1`;
+  let refreshing: Promise<boolean> | null = null;
+
+  async function send(method: string, path: string, headers: Record<string, string>, body: unknown) {
+    try {
+      return await fetchImpl(`${root}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    } catch {
+      throw new ApiError('Can’t reach Blinger right now. Check your connection and try again.', 0, 'NETWORK');
+    }
+  }
+
+  async function parse<T>(response: Response): Promise<T> {
+    if (response.status === 204) return undefined as T;
+    const payload = (await response.json().catch(() => null)) as ({ data?: T } & ErrorBody) | null;
+    if (!response.ok) {
+      const retryAfter = Number(response.headers.get('Retry-After')) || undefined;
+      throw new ApiError(
+        payload?.error?.message ?? 'Something went wrong.',
+        response.status,
+        payload?.error?.code,
+        payload?.error?.details,
+        retryAfter,
+      );
+    }
+    return payload?.data as T;
+  }
+
+  /** True when a new access token is in place. Only a 401 from the server ends the session. */
+  function refreshOnce(): Promise<boolean> {
+    refreshing ??= (async () => {
+      const refreshToken = session.refreshToken();
+      if (!refreshToken) return false;
+      const response = await send('POST', '/auth/refresh', { Accept: 'application/json', 'Content-Type': 'application/json' }, { refreshToken });
+      if (response.status === 401) {
+        session.emit({ type: 'expired' });
+        return false;
+      }
+      const next = await parse<ServerSession>(response);
+      session.emit({ type: 'refreshed', session: toAuthSession(next, currentProvider()) });
+      return true;
+    })().finally(() => {
+      refreshing = null;
+    });
+    return refreshing;
+  }
 
   async function request<T>(
     method: 'GET' | 'POST' | 'DELETE',
@@ -32,43 +137,41 @@ export function createHttpApi({ baseUrl, getAccessToken }: HttpOptions): Blinger
   ): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
+    // One key per logical request, reused on the retry after a refresh so nothing is charged twice.
     if (idempotent) headers['Idempotency-Key'] = idempotencyKey();
-    const token = auth ? getAccessToken() : null;
-    if (token) headers.Authorization = `Bearer ${token}`;
+    const withToken = () => {
+      const token = auth ? session.accessToken() : null;
+      return token ? { ...headers, Authorization: `Bearer ${token}` } : headers;
+    };
 
-    let response: Response;
-    try {
-      response = await fetch(`${root}${path}`, {
-        method,
-        headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
-    } catch {
-      throw new ApiError('Can’t reach Blinger right now. Check your connection and try again.', 0, 'NETWORK');
+    let response = await send(method, path, withToken(), body);
+    if (auth && response.status === 401) {
+      const payload = (await response.clone().json().catch(() => null)) as ErrorBody | null;
+      // REAUTH_REQUIRED needs a real sign-in, not a refresh.
+      if (payload?.error?.code !== 'REAUTH_REQUIRED' && (await refreshOnce())) {
+        response = await send(method, path, withToken(), body);
+      }
     }
-
-    if (response.status === 204) return undefined as T;
-    const payload = (await response.json().catch(() => null)) as ({ data?: T } & ErrorBody) | null;
-    if (!response.ok) {
-      throw new ApiError(payload?.error?.message ?? 'Something went wrong.', response.status, payload?.error?.code);
-    }
-    return payload?.data as T;
+    return parse<T>(response);
   }
 
   return {
     auth: {
-      signInWithProvider: (provider, idToken) =>
-        request<AuthSession>('POST', `/auth/${provider}`, { body: { idToken }, auth: false }),
+      signInWithProvider: async (provider, idToken) =>
+        toAuthSession(await request<ServerSession>('POST', `/auth/${provider}`, { body: { idToken }, auth: false }), provider),
       startDemoSession: () => Promise.reject(new ApiError('Demo mode uses the mock API.', 400, 'DEMO_UNAVAILABLE')),
-      refresh: (refreshToken) => request<AuthSession>('POST', '/auth/refresh', { body: { refreshToken }, auth: false }),
-      signOut: () => request<void>('POST', '/auth/logout'),
+      refresh: async (refreshToken) =>
+        toAuthSession(await request<ServerSession>('POST', '/auth/refresh', { body: { refreshToken }, auth: false }), currentProvider()),
+      signOut: async (refreshToken) => {
+        if (refreshToken) await request<void>('POST', '/auth/logout', { body: { refreshToken }, auth: false });
+      },
     },
     users: {
-      me: () => request('GET', '/users/me'),
-      deleteMe: ({ providerToken } = {}) => request<void>('DELETE', '/users/me', { body: { providerToken } }),
+      me: () => request<UserAccount>('GET', '/users/me'),
+      deleteMe: () => request<void>('DELETE', '/users/me'),
     },
     me: {
-      getProfile: () => request('GET', '/profiles/me'),
+      getProfile: () => request<MyProfile>('GET', '/profiles/me'),
     },
     discovery: {
       getCandidates: ({ cursor, limit }) => {
@@ -76,29 +179,34 @@ export function createHttpApi({ baseUrl, getAccessToken }: HttpOptions): Blinger
         if (cursor) query.set('cursor', cursor);
         if (limit) query.set('limit', String(limit));
         const qs = query.toString();
-        return request('GET', `/discovery${qs ? `?${qs}` : ''}`);
+        return request<Page<DiscoveryProfile>>('GET', `/discovery${qs ? `?${qs}` : ''}`);
       },
     },
     likes: {
-      decide: (targetId, action) => request('POST', '/likes', { body: { targetId, action }, idempotent: true }),
-      received: () => request('GET', '/likes/received'),
-      undo: () => request('POST', '/likes/undo', { idempotent: true }),
+      decide: (targetId, action) => request<DecisionResult>('POST', '/likes', { body: { targetId, action }, idempotent: true }),
+      received: () => request<ReceivedLikes>('GET', '/likes/received'),
+      undo: () => request<{ profile: DiscoveryProfile }>('POST', '/likes/undo', { idempotent: true }),
     },
     subscriptions: {
-      get: () => request('GET', '/subscriptions/me'),
-      sync: () => request('POST', '/subscriptions/sync', { idempotent: true }),
+      get: () => request<Subscription>('GET', '/subscriptions/me'),
+      sync: () => request<Subscription>('POST', '/subscriptions/sync'),
     },
     usage: {
-      get: () => request('GET', '/usage/me'),
+      get: () => request<Usage>('GET', '/usage/me'),
     },
     ai: {
-      profileCoach: (input) => request('POST', '/ai/profile-coach', { body: input, idempotent: true }),
-      conversationCoach: (input) => request('POST', '/ai/conversation-coach', { body: input, idempotent: true }),
-      datePlanner: (input) => request('POST', '/ai/date-planner', { body: input, idempotent: true }),
+      profileCoach: async (input) => mapProfileCoach(await request<ProfileCoachOut>('POST', '/ai/profile-coach', { body: input, idempotent: true })),
+      conversationCoach: async (input) =>
+        mapConversationCoach(await request<ConversationCoachOut>('POST', '/ai/conversation-coach', { body: input, idempotent: true })),
+      datePlanner: async (input) => mapDatePlanner(await request<DatePlannerOut>('POST', '/ai/date-planner', { body: input, idempotent: true })),
     },
     safety: {
-      report: (input) => request('POST', '/reports', { body: input }),
-      block: (targetId) => request('POST', '/blocks', { body: { targetId } }),
+      report: async (input) => {
+        await request('POST', '/reports', { body: input });
+      },
+      block: async (targetId) => {
+        await request('POST', '/blocks', { body: { targetId } });
+      },
     },
   };
 }

@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Heart, HeartHandshake, Lock } from 'lucide-react-native';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { ApiError, type DiscoveryProfile } from '@/api';
+import { quotaDetails, type DiscoveryProfile } from '@/api';
 import { Button } from '@/components/ui/button';
 import { AppText } from '@/components/ui/text';
 import { useSession } from '@/features/auth/session-provider';
@@ -31,7 +31,7 @@ export function LikesYou() {
     onError: (error) =>
       showBanner({
         title: 'That didn’t save',
-        message: error instanceof ApiError && error.code === 'LIKE_LIMIT' ? 'You’ve used today’s likes.' : 'Please try again.',
+        message: quotaDetails(error)?.feature === 'likes' ? 'You’ve used today’s likes. Passing is unlimited.' : 'Please try again.',
       }),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: membershipKeys.received(userId) });

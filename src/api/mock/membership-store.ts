@@ -1,4 +1,4 @@
-import { ApiError, type Capabilities, type Meter, type PlanId, type Subscription, type SubscriptionState, type Usage } from '../types';
+import { ApiError, type Capabilities, type Meter, type PlanCatalog, type PlanId, type Subscription, type SubscriptionState, type Usage } from '../types';
 
 /**
  * In-memory stand-in for api-blinger's subscription, usage and quota services
@@ -10,30 +10,28 @@ import { ApiError, type Capabilities, type Meter, type PlanId, type Subscription
  *    premium actions. Passes are unlimited. Undo only reverses the last pass.
  */
 
-export const MOCK_CATALOG: Record<PlanId, Capabilities> = {
-  free: {
-    dailyLikes: 25,
-    incomingLikes: false,
-    undoPass: false,
-    undoPerDay: 0,
-    curatedDiscovery: false,
-    enhancedCommonGround: false,
-    aiMonthly: 3,
-    aiDaily: null,
-    aiDatePlanning: false,
-  },
-  plus: {
-    dailyLikes: 75,
-    incomingLikes: true,
-    undoPass: true,
-    undoPerDay: 5,
-    curatedDiscovery: true,
-    enhancedCommonGround: true,
-    aiMonthly: 40,
-    aiDaily: 8,
-    aiDatePlanning: true,
-  },
+/** Mirrors api-blinger's `plans.ts` (PLAN_VERSION 2026-12-04.1). Change both together. */
+const LIMITS = {
+  free: { likes: { daily: 25 }, undo: { daily: 0 }, sparkCoach: { monthly: 3 } },
+  plus: { likes: { daily: 75 }, undo: { daily: 5 }, sparkCoach: { monthly: 40, daily: 8 } },
+} as const;
+
+export const capabilitiesFor = (plan: PlanId): Capabilities => ({
+  incomingLikesList: plan === 'plus',
+  undoLastPass: plan === 'plus',
+  expandedCuratedQueue: plan === 'plus',
+  aiDatePlanner: plan === 'plus',
+  sparkCoach: true,
+});
+
+export const MOCK_CATALOG: PlanCatalog = {
+  planVersion: '2026-12-04.1',
+  free: { limits: LIMITS.free, capabilities: capabilitiesFor('free') },
+  plus: { limits: LIMITS.plus, capabilities: capabilitiesFor('plus') },
 };
+
+const quota = (message: string, feature: 'likes' | 'undo' | 'ai', window: 'daily' | 'monthly', limit: number, resetAt: Date) =>
+  new ApiError(message, 429, 'QUOTA_EXCEEDED', { feature, window, limit, resetAt: resetAt.toISOString() });
 
 export type StoreProductId = 'blinger_plus_monthly' | 'blinger_plus_quarterly';
 const PERIOD_MONTHS: Record<StoreProductId, number> = { blinger_plus_monthly: 1, blinger_plus_quarterly: 3 };
@@ -50,7 +48,7 @@ type StoreRecord = {
 
 type MemberRecord = {
   billingId: string;
-  snapshot: Pick<Subscription, 'state' | 'expiresAt' | 'willRenew' | 'store' | 'lastVerifiedAt'> & { plusUntil: Date | null };
+  snapshot: Pick<Subscription, 'state' | 'expiresAt' | 'willRenew' | 'lastVerifiedAt'> & { plusUntil: Date | null };
   likes: { day: string; used: number };
   undo: { day: string; used: number };
   ai: { month: string; used: number; day: string; usedToday: number };
@@ -104,7 +102,7 @@ export function createMembershipStore({ now = () => new Date(), confirmDelayMs =
       const t = now();
       m = {
         billingId: mockBillingIdFor(generation.get(userId) ? `${userId}#${generation.get(userId)}` : userId),
-        snapshot: { state: 'none', expiresAt: null, willRenew: null, store: null, lastVerifiedAt: null, plusUntil: null },
+        snapshot: { state: 'never_subscribed', expiresAt: null, willRenew: null, lastVerifiedAt: null, plusUntil: null },
         likes: { day: dayKey(t), used: 0 },
         undo: { day: dayKey(t), used: 0 },
         ai: { month: monthKey(t), used: 0, day: dayKey(t), usedToday: 0 },
@@ -130,7 +128,7 @@ export function createMembershipStore({ now = () => new Date(), confirmDelayMs =
   }
 
   function stateOf(m: MemberRecord): SubscriptionState {
-    if (m.snapshot.state === 'none') return 'none';
+    if (m.snapshot.state === 'never_subscribed') return 'never_subscribed';
     return planOf(m) === 'plus' ? m.snapshot.state : 'expired';
   }
 
@@ -143,12 +141,12 @@ export function createMembershipStore({ now = () => new Date(), confirmDelayMs =
     let state: SubscriptionState;
     if (!active) state = 'expired';
     else if (truth.billingIssue) state = 'billing_issue';
-    else state = truth.willRenew ? 'active' : 'cancelled';
+    // Cancelled-but-paid-up is `active` with willRenew false, as on the server.
+    else state = 'active';
     m.snapshot = {
       state,
       expiresAt: truth.expiresAt.toISOString(),
       willRenew: truth.willRenew,
-      store: 'test_store',
       lastVerifiedAt: t.toISOString(),
       plusUntil: active ? truth.expiresAt : null,
     };
@@ -160,28 +158,36 @@ export function createMembershipStore({ now = () => new Date(), confirmDelayMs =
     return {
       plan,
       state: stateOf(m),
-      entitlementIds: plan === 'plus' ? ['blinger_plus'] : [],
+      activeEntitlements: plan === 'plus' ? ['blinger_plus'] : [],
       expiresAt: m.snapshot.expiresAt,
       willRenew: m.snapshot.willRenew,
-      store: m.snapshot.store,
       lastVerifiedAt: m.snapshot.lastVerifiedAt,
-      capabilities: MOCK_CATALOG[plan],
+      stale: false,
+      capabilities: capabilitiesFor(plan),
       catalog: MOCK_CATALOG,
     };
   }
 
   function usage(userId: string): Usage {
     const m = member(userId);
-    const caps = MOCK_CATALOG[planOf(m)];
+    const plan = planOf(m);
+    const limits = LIMITS[plan];
     const t = now();
+    const daily = 'daily' in limits.sparkCoach ? limits.sparkCoach.daily : undefined;
     return {
-      likes: meter(caps.dailyLikes, m.likes.used, nextUtcDay(t)),
-      undo: caps.undoPass ? meter(caps.undoPerDay, m.undo.used, nextUtcDay(t)) : null,
-      ai: {
-        ...meter(caps.aiMonthly, m.ai.used, nextUtcMonth(t)),
-        daily: caps.aiDaily === null ? null : meter(caps.aiDaily, m.ai.usedToday, nextUtcDay(t)),
+      planVersion: MOCK_CATALOG.planVersion,
+      plan,
+      premiumState: stateOf(m),
+      passesMetered: false,
+      quotas: {
+        likes: { daily: meter(limits.likes.daily, m.likes.used, nextUtcDay(t)) },
+        undo: { daily: meter(limits.undo.daily, m.undo.used, nextUtcDay(t)) },
+        sparkCoach: {
+          monthly: meter(limits.sparkCoach.monthly, m.ai.used, nextUtcMonth(t)),
+          ...(daily !== undefined ? { daily: meter(daily, m.ai.usedToday, nextUtcDay(t)) } : {}),
+        },
       },
-      aiAvailable: true,
+      capabilities: capabilitiesFor(plan),
     };
   }
 
@@ -196,12 +202,12 @@ export function createMembershipStore({ now = () => new Date(), confirmDelayMs =
     usage,
     /** POST /subscriptions/sync (member() already reconciles; the server also calls RevenueCat here). */
     sync: (userId: string) => subscription(userId),
-    /** Called before recording a like; throws 429 when the day's allowance is used up. */
+    /** Called before recording a like; throws 429 QUOTA_EXCEEDED when the day's allowance is used up. */
     consumeLike(userId: string) {
       const m = member(userId);
-      const limit = MOCK_CATALOG[planOf(m)].dailyLikes;
+      const limit = LIMITS[planOf(m)].likes.daily;
       if (m.likes.used >= limit) {
-        throw new ApiError(`You’ve used today’s ${limit} likes. More at midnight UTC.`, 429, 'LIKE_LIMIT');
+        throw quota('You have reached your limit for now.', 'likes', 'daily', limit, nextUtcDay(now()));
       }
       m.likes.used += 1;
     },
@@ -212,36 +218,33 @@ export function createMembershipStore({ now = () => new Date(), confirmDelayMs =
       const m = member(userId);
       if (!targetId || m.lastPass === targetId) m.lastPass = null;
     },
-    /** POST /likes/undo: returns the profile ID to restore. */
+    /** POST /likes/undo: returns the profile ID to restore. Plan check first, as on the server. */
     undo(userId: string): string {
       const m = member(userId);
-      const caps = MOCK_CATALOG[planOf(m)];
-      if (!caps.undoPass) throw new ApiError('Undo is part of Blinger Plus.', 403, 'PLUS_REQUIRED');
-      if (!m.lastPass) throw new ApiError('There’s no pass to undo.', 422, 'NOTHING_TO_UNDO');
-      if (m.undo.used >= caps.undoPerDay) {
-        throw new ApiError(`You’ve used today’s ${caps.undoPerDay} undos.`, 429, 'UNDO_LIMIT');
-      }
+      const limit = LIMITS[planOf(m)].undo.daily;
+      if (limit === 0) throw new ApiError('This is a Blinger Plus feature.', 403, 'PLUS_REQUIRED', { feature: 'undo' });
+      if (m.undo.used >= limit) throw quota('You have reached your limit for now.', 'undo', 'daily', limit, nextUtcDay(now()));
+      if (!m.lastPass) throw new ApiError('There is no pass to bring back.', 422, 'NOTHING_TO_UNDO');
       m.undo.used += 1;
       const target = m.lastPass;
       m.lastPass = null;
       return target;
     },
     /** 403 unless the member's plan includes this capability (checked server-side on every call). */
-    requireCapability(userId: string, capability: 'aiDatePlanning' | 'curatedDiscovery' | 'enhancedCommonGround') {
-      if (!MOCK_CATALOG[planOf(member(userId))][capability]) {
-        throw new ApiError('This is part of Blinger Plus.', 403, 'PLUS_REQUIRED');
+    requireCapability(userId: string, capability: keyof Capabilities) {
+      if (!capabilitiesFor(planOf(member(userId)))[capability]) {
+        throw new ApiError('This is a Blinger Plus feature.', 403, 'PLUS_REQUIRED');
       }
     },
-    canSeeIncomingLikes: (userId: string) => MOCK_CATALOG[planOf(member(userId))].incomingLikes,
-    /** Checks the shared Spark Coach allowance; call `commitAi` only after a valid result. */
+    canSeeIncomingLikes: (userId: string) => capabilitiesFor(planOf(member(userId))).incomingLikesList,
+    /** Checks the shared Spark Coach allowance (monthly first); call `commitAi` only after a valid result. */
     reserveAi(userId: string) {
       const m = member(userId);
-      const caps = MOCK_CATALOG[planOf(m)];
-      if (m.ai.used >= caps.aiMonthly) {
-        throw new ApiError('You’ve used this month’s Spark Coach requests.', 429, 'AI_QUOTA');
-      }
-      if (caps.aiDaily !== null && m.ai.usedToday >= caps.aiDaily) {
-        throw new ApiError('You’ve reached today’s Spark Coach limit. More tomorrow (UTC).', 429, 'AI_DAILY_QUOTA');
+      const limits = LIMITS[planOf(m)].sparkCoach;
+      const t = now();
+      if (m.ai.used >= limits.monthly) throw quota('You have reached your limit for now.', 'ai', 'monthly', limits.monthly, nextUtcMonth(t));
+      if ('daily' in limits && m.ai.usedToday >= limits.daily) {
+        throw quota('You have reached your limit for now.', 'ai', 'daily', limits.daily, nextUtcDay(t));
       }
     },
     commitAi(userId: string) {

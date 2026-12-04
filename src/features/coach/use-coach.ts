@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { CoachResult, CoachSuggestion } from '@/api';
 import { useSession } from '@/features/auth/session-provider';
 import { membershipKeys } from '@/features/membership/membership-provider';
+import { useMembership } from '@/features/membership/use-membership';
 
 import { coachErrorMessage } from './coach-errors';
 
@@ -13,6 +14,7 @@ export type EditableSuggestion = CoachSuggestion & { draft: string };
 /** Runs one Spark Coach tool and keeps its editable suggestions. Usage is refreshed from the server. */
 export function useCoachRequest<Input>(run: (api: ReturnType<typeof useSession>['api'], input: Input) => Promise<CoachResult>) {
   const { api, session } = useSession();
+  const { isPlus } = useMembership();
   const queryClient = useQueryClient();
   const [suggestions, setSuggestions] = useState<EditableSuggestion[]>([]);
   const [demo, setDemo] = useState(false);
@@ -29,7 +31,7 @@ export function useCoachRequest<Input>(run: (api: ReturnType<typeof useSession>[
   return {
     request: mutation.mutate,
     isPending: mutation.isPending,
-    error: mutation.error ? coachErrorMessage(mutation.error) : null,
+    error: mutation.error ? coachErrorMessage(mutation.error, { isPlus }) : null,
     suggestions,
     demo,
     edit: (id: string, draft: string) => setSuggestions((list) => list.map((s) => (s.id === id ? { ...s, draft } : s))),

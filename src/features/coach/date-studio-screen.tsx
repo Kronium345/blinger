@@ -5,7 +5,7 @@ import { Check, Copy, Lock, Sparkles } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import type { DateBudget } from '@/api';
+import { DATE_BUDGET_GBP, type DateBudget } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
@@ -36,7 +36,7 @@ const SAFETY = [
 
 export function DateStudioScreen() {
   const { subscription } = useMembership();
-  const aiAllowed = subscription?.capabilities.aiDatePlanning ?? false;
+  const aiAllowed = subscription?.capabilities.aiDatePlanner ?? false;
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -123,7 +123,12 @@ function AiDateIdeas() {
   const [budget, setBudget] = useState<DateBudget>('15-30');
   const [accessibility, setAccessibility] = useState('');
   const coach = useCoachRequest((a, input: { area: string; budget: DateBudget; accessibility?: string }) =>
-    a.ai.datePlanner({ ...input, interests: me.data?.interests ?? [] }),
+    a.ai.datePlanner({
+      area: input.area,
+      budgetPerPerson: { amount: DATE_BUDGET_GBP[input.budget], currency: 'GBP' },
+      interests: me.data?.interests ?? [],
+      ...(input.accessibility ? { accessibilityNeeds: input.accessibility } : {}),
+    }),
   );
 
   return (

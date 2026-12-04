@@ -80,7 +80,7 @@ export type SwipeDecision = 'like' | 'pass';
 
 export type DecisionResult = {
   matched: boolean;
-  matchId?: string;
+  matchId: string | null;
 };
 
 export type ReportReason =
@@ -112,10 +112,23 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly code: string = 'unknown',
+    /** Server `error.details`, e.g. `{ feature, window, limit, resetAt }` for QUOTA_EXCEEDED. */
+    readonly details?: unknown,
+    /** Seconds, from Retry-After. */
+    readonly retryAfter?: number,
   ) {
     super(message);
     this.name = 'ApiError';
   }
+}
+
+/** Details of a 429 QUOTA_EXCEEDED. `feature` is "ai" for Spark Coach. */
+export type QuotaDetails = { feature: 'likes' | 'undo' | 'ai'; window: 'daily' | 'monthly'; limit: number; resetAt: string };
+
+export function quotaDetails(error: unknown): QuotaDetails | null {
+  if (!(error instanceof ApiError) || error.code !== 'QUOTA_EXCEEDED') return null;
+  const d = error.details as Partial<QuotaDetails> | undefined;
+  return d && d.feature && d.window ? (d as QuotaDetails) : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -133,41 +146,46 @@ export type UserAccount = {
 export type PlanId = 'free' | 'plus';
 
 /**
- * Server view of the subscription. `cancelled` = will not renew but still paid up;
- * `grace` / `billing_issue` = the store is retrying payment; `unknown` = the server
- * could not verify (premium fails closed, free features continue).
+ * api-blinger's subscription states. "Cancelled but still paid up" is `active` with `willRenew: false`.
+ * When the server can't confirm the plan it answers 503 PREMIUM_STATE_UNAVAILABLE instead of a state.
  */
-export type SubscriptionState = 'none' | 'active' | 'cancelled' | 'grace' | 'billing_issue' | 'expired' | 'unknown';
+export type SubscriptionState = 'never_subscribed' | 'active' | 'grace_period' | 'billing_issue' | 'expired';
 
-/** What a plan allows. Values are server configuration, never hardcoded in the app. */
+/** Convenience features Plus adds. Safety, chat, matching and privacy are never gated. */
 export type Capabilities = {
-  dailyLikes: number;
-  incomingLikes: boolean;
-  undoPass: boolean;
-  undoPerDay: number;
-  curatedDiscovery: boolean;
-  enhancedCommonGround: boolean;
-  aiMonthly: number;
-  /** Per-UTC-day cap on Spark Coach requests, or null for none. */
-  aiDaily: number | null;
-  aiDatePlanning: boolean;
+  incomingLikesList: boolean;
+  undoLastPass: boolean;
+  expandedCuratedQueue: boolean;
+  aiDatePlanner: boolean;
+  sparkCoach: boolean;
 };
+
+/** A plan's allowance per UTC window; a missing window means none applies. */
+export type WindowLimits = { daily?: number; monthly?: number };
+
+export type PlanEntry = {
+  limits: { likes: WindowLimits; undo: WindowLimits; sparkCoach: WindowLimits };
+  capabilities: Capabilities;
+};
+
+/** Both plans, from the server's plan configuration, so the paywall never hard-codes numbers. */
+export type PlanCatalog = { planVersion: string; free: PlanEntry; plus: PlanEntry };
 
 /** GET /subscriptions/me */
 export type Subscription = {
   plan: PlanId;
   state: SubscriptionState;
-  entitlementIds: string[];
+  activeEntitlements: string[];
   /** ISO; null when free or never subscribed. */
   expiresAt: string | null;
   /** null when the store does not say. */
   willRenew: boolean | null;
-  store: 'app_store' | 'play_store' | 'test_store' | 'promotional' | null;
   /** When the server last confirmed this with RevenueCat. */
   lastVerifiedAt: string | null;
+  /** True when served from an earlier verified snapshot during a RevenueCat outage. */
+  stale: boolean;
   capabilities: Capabilities;
-  /** Both plans' capabilities, so the paywall shows real, server-configured numbers. */
-  catalog: Record<PlanId, Capabilities>;
+  catalog: PlanCatalog;
 };
 
 export type Meter = {
@@ -178,15 +196,20 @@ export type Meter = {
   resetAt: string;
 };
 
-/** GET /usage/me */
+/** GET /usage/me. Passes are never metered. */
 export type Usage = {
-  likes: Meter;
-  /** null when the plan has no undo. */
-  undo: Meter | null;
-  /** Spark Coach: one shared allowance for every tool. */
-  ai: Meter & { daily: Meter | null };
-  /** False when AI is switched off server-side (kill switch, outage). */
-  aiAvailable: boolean;
+  planVersion: string;
+  plan: PlanId;
+  premiumState: SubscriptionState | 'unknown';
+  passesMetered: false;
+  quotas: {
+    likes: { daily: Meter };
+    /** Limit 0 on Free. */
+    undo: { daily: Meter };
+    /** One shared allowance for every Spark Coach tool; Plus also has a daily cap. */
+    sparkCoach: { monthly: Meter; daily?: Meter };
+  };
+  capabilities: Capabilities;
 };
 
 /** GET /likes/received. Free members get the honest count only. */
@@ -196,12 +219,28 @@ export type ReceivedLikes = {
   profiles: DiscoveryProfile[] | null;
 };
 
-export type CoachTone = 'warm' | 'playful' | 'direct';
+export type CoachTone = 'warm' | 'playful' | 'thoughtful' | 'direct';
 
 export type ProfileCoachInput = { bio: string; interests: string[]; tone: CoachTone };
-export type ConversationCoachInput = { context: string; sharedInterests: string[]; kind: 'opener' | 'reply' };
+/** The two Conversation Coach modes; the server only sees the text, so the mode goes into `context`. */
+export type ConversationKind = 'opener' | 'reply';
+const REPLY_PREFIX = 'They wrote: ';
+/** Builds the `context` the server receives; replies are prefixed so the model knows what to answer. */
+export const conversationContext = (kind: ConversationKind, text: string) =>
+  kind === 'reply' ? `${REPLY_PREFIX}${text.trim()}` : text.trim();
+export const isReplyContext = (context: string) => context.startsWith(REPLY_PREFIX);
+
+/** Budget chips in Date Studio, sent as an upper amount per person in GBP. */
 export type DateBudget = 'under-15' | '15-30' | '30-60' | '60-plus';
-export type DatePlannerInput = { area: string; budget: DateBudget; interests: string[]; accessibility?: string };
+export const DATE_BUDGET_GBP: Record<DateBudget, number> = { 'under-15': 15, '15-30': 30, '30-60': 60, '60-plus': 100 };
+
+export type ConversationCoachInput = { context: string; sharedInterests: string[] };
+export type DatePlannerInput = {
+  area: string;
+  budgetPerPerson: { amount: number; currency: 'GBP' | 'EUR' };
+  interests: string[];
+  accessibilityNeeds?: string;
+};
 
 export type CoachSuggestion = {
   id: string;

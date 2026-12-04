@@ -23,29 +23,29 @@ import type {
  *  - `createHttpApi()`  api-blinger (`/api/v1`, `{ data }` envelope)
  *
  * Comments give the REST route under `/api/v1`. The actor always comes from the session on
- * the server; the app never sends its own user ID, plan or purchase state. Contract notes for
- * the server team are in docs/subscription-contract.md.
+ * the server; the app never sends its own user ID, plan or purchase state. The server contract is
+ * api-blinger's OpenAPI document (`/api/v1/openapi.json`, docs at `/api/v1/docs` outside production).
  */
 export interface BlingerApi {
   auth: {
-    /** POST /auth/:provider { idToken } — server verifies the provider token (identity provider pending). */
+    /** POST /auth/:provider { idToken } — the server verifies the Apple/Google ID token and starts a Blinger session. */
     signInWithProvider(provider: Exclude<AuthProvider, 'demo'>, idToken: string): Promise<AuthSession>;
     /** Local-only demo session for exploring fictional fixtures. No network. */
     startDemoSession(): Promise<AuthSession>;
-    /** POST /auth/refresh { refreshToken } */
+    /** POST /auth/refresh { refreshToken } — single use; the old refresh token stops working. */
     refresh(refreshToken: string): Promise<AuthSession>;
-    /** POST /auth/logout — revokes the refresh session. */
-    signOut(): Promise<void>;
+    /** POST /auth/logout { refreshToken } — ends this device's session. */
+    signOut(refreshToken?: string): Promise<void>;
   };
   users: {
     /** GET /users/me — own account incl. the opaque billing UUID used as the RevenueCat app user ID. */
     me(): Promise<UserAccount>;
     /**
-     * DELETE /users/me { providerToken } — re-auth with a fresh Apple/Google ID token, then the
-     * account is disabled at once and a deletion job removes its data. Revokes all sessions.
-     * A store subscription is not cancelled (that happens in the store).
+     * DELETE /users/me — needs a sign-in from the last 10 minutes (else 401 REAUTH_REQUIRED), so the
+     * app signs in again first. The account is disabled at once, every session ends and a deletion
+     * job removes its data. A store subscription is not cancelled (that happens in the store).
      */
-    deleteMe(options?: { providerToken?: string }): Promise<void>;
+    deleteMe(): Promise<void>;
   };
   me: {
     /** GET /profiles/me */
@@ -58,16 +58,16 @@ export interface BlingerApi {
   likes: {
     /**
      * POST /likes { targetId, action } (Idempotency-Key) — a reciprocal like creates one match
-     * atomically. Likes count against the daily allowance (429 LIKE_LIMIT); passes never do.
+     * atomically. Likes count against the daily allowance (429 QUOTA_EXCEEDED); passes never do.
      */
     decide(targetId: string, action: SwipeDecision): Promise<DecisionResult>;
     /** GET /likes/received — Plus: eligible profiles; Free: count only. */
     received(): Promise<ReceivedLikes>;
-    /** POST /likes/undo — Plus only (403 PLUS_REQUIRED): restores the last eligible pass. */
+    /** POST /likes/undo — Plus only (403 PLUS_REQUIRED): restores the last pass (422 NOTHING_TO_UNDO). */
     undo(): Promise<{ profile: DiscoveryProfile }>;
   };
   subscriptions: {
-    /** GET /subscriptions/me — verified state and capabilities. The only source of "is Plus". */
+    /** GET /subscriptions/me — verified state, capabilities and the plan catalog. The only source of "is Plus". 503 PREMIUM_STATE_UNAVAILABLE when it can't be confirmed. */
     get(): Promise<Subscription>;
     /** POST /subscriptions/sync — asks the server to reconcile with RevenueCat now (after purchase/restore). */
     sync(): Promise<Subscription>;
@@ -77,7 +77,7 @@ export interface BlingerApi {
     get(): Promise<Usage>;
   };
   ai: {
-    /** POST /ai/profile-coach (Idempotency-Key) — 429 AI_QUOTA, 503 AI_UNAVAILABLE. */
+    /** POST /ai/profile-coach (Idempotency-Key) — 429 QUOTA_EXCEEDED, 503 FEATURE_DISABLED, 422 CONTENT_REJECTED. */
     profileCoach(input: ProfileCoachInput): Promise<CoachResult>;
     /** POST /ai/conversation-coach (Idempotency-Key). Never sends anything. */
     conversationCoach(input: ConversationCoachInput): Promise<CoachResult>;

@@ -3,6 +3,7 @@ import { Sparkles } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
+import { conversationContext, type ConversationKind as Kind } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
@@ -15,7 +16,6 @@ import { OptionChips } from './option-chips';
 import { SuggestionList } from './suggestion-list';
 import { useCoachRequest } from './use-coach';
 
-type Kind = 'opener' | 'reply';
 const KINDS: { value: Kind; label: string }[] = [
   { value: 'opener', label: 'An opener' },
   { value: 'reply', label: 'A reply' },
@@ -27,7 +27,7 @@ export function ConversationCoachScreen() {
   const [kind, setKind] = useState<Kind>('opener');
   const [context, setContext] = useState('');
   const coach = useCoachRequest((a, input: { kind: Kind; context: string }) =>
-    a.ai.conversationCoach({ ...input, sharedInterests: me.data?.interests ?? [] }),
+    a.ai.conversationCoach({ context: conversationContext(input.kind, input.context), sharedInterests: me.data?.interests ?? [] }),
   );
 
   return (

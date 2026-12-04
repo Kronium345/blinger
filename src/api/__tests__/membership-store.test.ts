@@ -28,7 +28,15 @@ function setup(start = '2026-12-04T10:00:00Z') {
     c.advance(3000);
     return billingId;
   };
-  return { c, store, api, buyPlus, signInAs: (user: string | null) => (token = user ? `mock.${user}.1` : null) };
+  return {
+    c,
+    store,
+    api,
+    buyPlus,
+    signInAs: (user: string | null) => (token = user ? `mock.${user}.1` : null),
+    /** A sign-in from just now, as the server's recent-auth check for deletion needs. */
+    signInFresh: (user: string) => (token = `mock.${user}.${Date.now()}`),
+  };
 }
 
 const code = async (p: Promise<unknown>) => {
@@ -56,9 +64,10 @@ describe('mock membership rules (backend spec §9–11)', () => {
     const { api } = setup();
     const sub = await api.subscriptions.get();
     expect(sub.plan).toBe('free');
-    expect(sub.state).toBe('none');
-    expect(sub.capabilities).toEqual(MOCK_CATALOG.free);
-    expect(sub.catalog.plus.dailyLikes).toBe(75);
+    expect(sub.state).toBe('never_subscribed');
+    expect(sub.capabilities).toEqual(MOCK_CATALOG.free.capabilities);
+    expect(sub.catalog.plus.limits.likes.daily).toBe(75);
+    expect(sub.stale).toBe(false);
   });
 
   it('only shows Plus once the purchase is confirmed server-side', async () => {
@@ -70,25 +79,28 @@ describe('mock membership rules (backend spec §9–11)', () => {
     const sub = await api.subscriptions.sync();
     expect(sub.plan).toBe('plus');
     expect(sub.state).toBe('active');
-    expect(sub.entitlementIds).toEqual(['blinger_plus']);
+    expect(sub.activeEntitlements).toEqual(['blinger_plus']);
     expect(new Date(sub.expiresAt!).getUTCMonth()).toBe(2); // 4 Dec + 3 months = March
   });
 
   it('counts likes but not passes against the daily allowance, which resets at midnight UTC', async () => {
     const { api } = setup('2026-12-04T23:00:00Z');
-    const limit = MOCK_CATALOG.free.dailyLikes;
+    const limit = MOCK_CATALOG.free.limits.likes.daily!;
     const usage0 = await api.usage.get();
-    expect(usage0.likes).toMatchObject({ limit, used: 0, remaining: limit, resetAt: '2026-12-05T00:00:00.000Z' });
+    expect(usage0.passesMetered).toBe(false);
+    expect(usage0.quotas.likes.daily).toMatchObject({ limit, used: 0, remaining: limit, resetAt: '2026-12-05T00:00:00.000Z' });
     await api.likes.decide('demo-02', 'like');
     await api.likes.decide('demo-03', 'pass');
-    expect((await api.usage.get()).likes.used).toBe(1);
+    expect((await api.usage.get()).quotas.likes.daily.used).toBe(1);
   });
 
-  it('returns 429 LIKE_LIMIT when the day’s likes are used, and resets the next UTC day', () => {
+  it('returns 429 QUOTA_EXCEEDED when the day’s likes are used, and resets the next UTC day', () => {
     const c = clock('2026-12-04T22:00:00Z');
     const store = createMembershipStore({ now: c.now });
-    for (let i = 0; i < MOCK_CATALOG.free.dailyLikes; i++) store.consumeLike('alex');
-    expect(() => store.consumeLike('alex')).toThrow(expect.objectContaining({ status: 429, code: 'LIKE_LIMIT' }));
+    for (let i = 0; i < MOCK_CATALOG.free.limits.likes.daily!; i++) store.consumeLike('alex');
+    expect(() => store.consumeLike('alex')).toThrow(
+      expect.objectContaining({ status: 429, code: 'QUOTA_EXCEEDED', details: expect.objectContaining({ feature: 'likes', window: 'daily', limit: 25 }) }),
+    );
     c.advance(2 * HOUR);
     expect(() => store.consumeLike('alex')).not.toThrow();
   });
@@ -98,7 +110,7 @@ describe('mock membership rules (backend spec §9–11)', () => {
     for (let i = 0; i < 25; i++) store.consumeLike('alex');
     await buyPlus();
     const usage = await api.usage.get();
-    expect(usage.likes).toMatchObject({ limit: 75, used: 25, remaining: 50 });
+    expect(usage.quotas.likes.daily).toMatchObject({ limit: 75, used: 25, remaining: 50 });
   });
 
   it('lets only Plus undo, only the last pass, within the daily undo limit', async () => {
@@ -134,26 +146,28 @@ describe('mock membership rules (backend spec §9–11)', () => {
   it('shares one Spark Coach allowance across tools, per UTC month', async () => {
     const { api, c } = setup('2026-12-30T12:00:00Z');
     await api.ai.profileCoach({ bio: 'I like long walks.', interests: ['Hiking'], tone: 'warm' });
-    await api.ai.conversationCoach({ context: 'They asked about my weekend.', sharedInterests: [], kind: 'reply' });
+    await api.ai.conversationCoach({ context: 'They wrote: what are you up to this weekend?', sharedInterests: [] });
     // AI date ideas are Plus-only; a refused call is never charged.
-    expect(await code(api.ai.datePlanner({ area: 'Bristol', budget: '15-30', interests: ['Coffee'] }))).toBe('403 PLUS_REQUIRED');
-    await api.ai.conversationCoach({ context: 'One more opener.', sharedInterests: ['Coffee'], kind: 'opener' });
-    expect(await code(api.ai.profileCoach({ bio: 'Again', interests: [], tone: 'direct' }))).toBe('429 AI_QUOTA');
+    expect(await code(api.ai.datePlanner({ area: 'Bristol', budgetPerPerson: { amount: 30, currency: 'GBP' }, interests: ['Coffee'] }))).toBe(
+      '403 PLUS_REQUIRED',
+    );
+    await api.ai.conversationCoach({ context: 'One more opener.', sharedInterests: ['Coffee'] });
+    expect(await code(api.ai.profileCoach({ bio: 'Again', interests: [], tone: 'direct' }))).toBe('429 QUOTA_EXCEEDED');
     const usage = await api.usage.get();
-    expect(usage.ai).toMatchObject({ limit: 3, used: 3, remaining: 0, resetAt: '2027-01-01T00:00:00.000Z' });
+    expect(usage.quotas.sparkCoach.monthly).toMatchObject({ limit: 3, used: 3, remaining: 0, resetAt: '2027-01-01T00:00:00.000Z' });
     c.set('2027-01-01T00:00:01Z');
-    expect((await api.usage.get()).ai.remaining).toBe(3);
+    expect((await api.usage.get()).quotas.sparkCoach.monthly.remaining).toBe(3);
   });
 
   it('caps Plus at 8 Spark Coach requests per UTC day and does not charge failed requests', async () => {
     const { api, buyPlus } = setup();
     await buyPlus();
-    expect(await code(api.ai.profileCoach({ bio: '   ', interests: [], tone: 'warm' }))).toBe('400 VALIDATION');
+    expect(await code(api.ai.profileCoach({ bio: '   ', interests: [], tone: 'warm' }))).toBe('400 VALIDATION_ERROR');
     for (let i = 0; i < 8; i++) await api.ai.profileCoach({ bio: `Bio ${i}`, interests: [], tone: 'warm' });
-    expect(await code(api.ai.profileCoach({ bio: 'one more', interests: [], tone: 'warm' }))).toBe('429 AI_DAILY_QUOTA');
+    expect(await code(api.ai.profileCoach({ bio: 'one more', interests: [], tone: 'warm' }))).toBe('429 QUOTA_EXCEEDED');
     const usage = await api.usage.get();
-    expect(usage.ai).toMatchObject({ limit: 40, used: 8 });
-    expect(usage.ai.daily).toMatchObject({ limit: 8, remaining: 0 });
+    expect(usage.quotas.sparkCoach.monthly).toMatchObject({ limit: 40, used: 8 });
+    expect(usage.quotas.sparkCoach.daily).toMatchObject({ limit: 8, remaining: 0 });
   });
 
   it('keeps Plus until expiry after cancelling, then drops to Free and keeps usage', async () => {
@@ -161,12 +175,12 @@ describe('mock membership rules (backend spec §9–11)', () => {
     const billingId = await buyPlus();
     store.storeEvent(billingId, 'cancel');
     let sub = await api.subscriptions.get();
-    expect(sub).toMatchObject({ plan: 'plus', state: 'cancelled', willRenew: false });
+    expect(sub).toMatchObject({ plan: 'plus', state: 'active', willRenew: false });
     await api.ai.profileCoach({ bio: 'Hi', interests: [], tone: 'warm' });
     store.storeEvent(billingId, 'expire');
     sub = await api.subscriptions.get();
     expect(sub).toMatchObject({ plan: 'free', state: 'expired' });
-    expect((await api.usage.get()).ai).toMatchObject({ limit: 3, used: 1 });
+    expect((await api.usage.get()).quotas.sparkCoach.monthly).toMatchObject({ limit: 3, used: 1 });
     expect(await code(api.likes.undo())).toBe('403 PLUS_REQUIRED');
   });
 
@@ -197,23 +211,24 @@ describe('mock membership rules (backend spec §9–11)', () => {
 
 describe('account deletion (DELETE /users/me)', () => {
   it('needs re-auth for provider accounts, then removes the member’s data and billing link', async () => {
-    const { api, buyPlus } = setup();
+    const { api, buyPlus, signInFresh } = setup();
     const oldBillingId = await buyPlus();
     await api.likes.decide('demo-02', 'pass');
     await api.safety.block('demo-03');
     expect(await code(api.users.deleteMe())).toBe('401 REAUTH_REQUIRED');
-    await api.users.deleteMe({ providerToken: 'fresh-token' });
+    signInFresh('alex');
+    await api.users.deleteMe();
 
     // A later account with the same ID starts fresh: new billing ID, Free, full discovery.
     const { billingId } = await api.users.me();
     expect(billingId).not.toBe(oldBillingId);
     expect((await api.subscriptions.get()).plan).toBe('free');
-    expect((await api.usage.get()).ai.used).toBe(0);
+    expect((await api.usage.get()).quotas.sparkCoach.monthly.used).toBe(0);
     const ids = (await api.discovery.getCandidates({ limit: 50 })).items.map((p) => p.id);
     expect(ids).toEqual(expect.arrayContaining(['demo-02', 'demo-03']));
   });
 
-  it('lets demo sessions delete without a provider token and leaves other accounts alone', async () => {
+  it('lets demo sessions delete without signing in again and leaves other accounts alone', async () => {
     const { api, buyPlus, signInAs } = setup();
     await buyPlus(); // alex has Plus
     signInAs('demo-me');

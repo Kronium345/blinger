@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { useCallback, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 
-import type { Subscription } from '@/api';
+import { ApiError, dataSource, type Subscription } from '@/api';
 import { useSession } from '@/features/auth/session-provider';
 import { BillingError, billingErrorMessage, type PlanKey } from '@/lib/billing';
 
@@ -20,6 +20,8 @@ export function useMembership() {
     queryFn: () => api.subscriptions.get(),
     enabled: !!session,
     staleTime: 60_000,
+    // 503 PREMIUM_STATE_UNAVAILABLE says "try again shortly"; don't hammer the server meanwhile.
+    retry: (count, error) => !(error instanceof ApiError && error.code === 'PREMIUM_STATE_UNAVAILABLE') && count < 2,
   });
   const usage = useQuery({
     queryKey: membershipKeys.usage(userId),
@@ -34,6 +36,8 @@ export function useMembership() {
     isPlus: subscription.data?.plan === 'plus',
     isLoading: subscription.isPending,
     error: subscription.error,
+    /** The server couldn't confirm the plan just now (premium is off, free features carry on). */
+    premiumUnavailable: subscription.error instanceof ApiError && subscription.error.code === 'PREMIUM_STATE_UNAVAILABLE',
     refetch: () => Promise.all([subscription.refetch(), usage.refetch()]),
   };
 }
@@ -101,6 +105,13 @@ export function usePurchase() {
 
   const purchase = useCallback(
     async (plan: PlanKey) => {
+      // The simulated store only talks to the in-app mock; api-blinger would never see the purchase.
+      if (dataSource === 'api' && billing.kind === 'mock' && !session?.isDemo) {
+        return setState({
+          status: 'error',
+          message: 'Purchases need a development or store build with RevenueCat. Nothing was charged.',
+        });
+      }
       setState({ status: 'purchasing', plan });
       try {
         const outcome = await billing.purchase(plan);
@@ -111,7 +122,7 @@ export function usePurchase() {
         fail(e);
       }
     },
-    [billing, confirm],
+    [billing, confirm, session?.isDemo],
   );
 
   const restore = useCallback(async () => {

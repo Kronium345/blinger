@@ -19,6 +19,7 @@ import { useCoachRequest } from './use-coach';
 const TONES: { value: CoachTone; label: string }[] = [
   { value: 'warm', label: 'Warm' },
   { value: 'playful', label: 'Playful' },
+  { value: 'thoughtful', label: 'Thoughtful' },
   { value: 'direct', label: 'Direct' },
 ];
 

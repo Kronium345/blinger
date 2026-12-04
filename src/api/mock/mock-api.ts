@@ -19,11 +19,18 @@ type MockOptions = {
 const DEFAULT_PAGE = 5;
 const MAX_COACH_INPUT = 1000;
 
-/** Mock tokens look like `mock.<userId>.<timestamp>`. Anything else is the default demo member. */
+/** Mock tokens look like `mock.<userId>.<signInTime>`. Anything else is the default demo member. */
 export function mockUserIdFromToken(token: string | null | undefined) {
   const parts = token?.split('.') ?? [];
   return parts[0] === 'mock' && parts[1] ? parts[1] : DEMO_ME.id;
 }
+
+/** When the session was signed in (the server's `auth_time`); refreshes keep it. */
+function mockSignInTime(token: string | null | undefined) {
+  const t = Number(token?.split('.')[2]);
+  return Number.isFinite(t) ? t : 0;
+}
+const RECENT_AUTH_MS = 10 * 60_000;
 
 /**
  * In-memory stand-in for api-blinger. It follows the same rules the server will
@@ -61,25 +68,25 @@ export function createMockApi({
   const requireKnown = (targetId: string) => {
     const profile = profiles.find((p) => p.id === targetId);
     if (!profile || blocked().has(targetId)) {
-      throw new ApiError('That profile is no longer available.', 404, 'NOT_FOUND');
+      throw new ApiError('This profile is no longer available.', 404, 'NOT_FOUND');
     }
     return profile;
   };
 
-  const session = (provider: AuthSession['provider'], user: string): AuthSession => ({
-    accessToken: `mock.${user}.${Date.now()}`,
-    refreshToken: `mock-refresh.${user}.${Date.now()}`,
+  const session = (provider: AuthSession['provider'], user: string, signedInAt = Date.now()): AuthSession => ({
+    accessToken: `mock.${user}.${signedInAt}`,
+    refreshToken: `mock-refresh.${user}.${signedInAt}`,
     expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
     userId: user,
     provider,
     isDemo: true,
   });
 
-  async function coach(input: string, run: () => CoachSuggestion[], capability?: 'aiDatePlanning'): Promise<CoachResult> {
+  async function coach(input: string, run: () => CoachSuggestion[], capability?: 'aiDatePlanner'): Promise<CoachResult> {
     await wait();
+    if (!input.trim()) throw new ApiError('The request failed validation.', 400, 'VALIDATION_ERROR');
+    if (input.length > MAX_COACH_INPUT) throw new ApiError('The request failed validation.', 400, 'VALIDATION_ERROR');
     if (capability) membership.requireCapability(userId(), capability);
-    if (!input.trim()) throw new ApiError('Add a little text first.', 400, 'VALIDATION');
-    if (input.length > MAX_COACH_INPUT) throw new ApiError('That’s a bit long. Keep it under 1,000 characters.', 400, 'VALIDATION');
     const id = userId();
     // Reserve before the (simulated) provider call, commit only on a valid result.
     membership.reserveAi(id);
@@ -103,7 +110,8 @@ export function createMockApi({
       },
       async refresh() {
         await wait();
-        return session('demo', userId());
+        const token = getAccessToken();
+        return session('demo', userId(), mockSignInTime(token) || Date.now());
       },
       async signOut() {
         // Server-side sign-out revokes the session; the member's data stays on the server.
@@ -115,13 +123,13 @@ export function createMockApi({
         const id = userId();
         return { id, billingId: membership.billingIdFor(id) };
       },
-      async deleteMe({ providerToken } = {}) {
+      async deleteMe() {
         await wait();
         const id = userId();
-        // The server re-verifies the provider token (re-auth). The mock only checks one was sent
-        // for Apple/Google sessions; demo sessions have no provider.
-        if (!id.startsWith('demo') && !providerToken) {
-          throw new ApiError('Please confirm it’s you first.', 401, 'REAUTH_REQUIRED');
+        // As on the server: deletion needs a sign-in from the last 10 minutes. Demo sessions are
+        // always freshly started, so they pass.
+        if (!id.startsWith('demo') && Date.now() - mockSignInTime(getAccessToken()) > RECENT_AUTH_MS) {
+          throw new ApiError('Please sign in again to confirm this action.', 401, 'REAUTH_REQUIRED');
         }
         decidedByUser.delete(id);
         blockedByUser.delete(id);
@@ -157,7 +165,7 @@ export function createMockApi({
         }
         decided().set(targetId, action);
         const matched = action === 'like' && likedYou.has(targetId);
-        return matched ? { matched, matchId: `match-${targetId}` } : { matched };
+        return { matched, matchId: matched ? `match-${targetId}` : null };
       },
       async received() {
         await wait();
@@ -192,7 +200,7 @@ export function createMockApi({
     ai: {
       profileCoach: (input) => coach(input.bio, () => profileCoachTemplates(input)),
       conversationCoach: (input) => coach(input.context || input.sharedInterests.join(' '), () => conversationCoachTemplates(input)),
-      datePlanner: (input) => coach(input.area, () => datePlannerTemplates(input), 'aiDatePlanning'),
+      datePlanner: (input) => coach(input.area, () => datePlannerTemplates(input), 'aiDatePlanner'),
     },
     safety: {
       async report({ targetId, reason }) {

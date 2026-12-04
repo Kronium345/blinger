@@ -83,7 +83,7 @@ Google Play and the App Store get three working public URLs: Support, Privacy Po
 - `store.config.json` passes `eas metadata:lint` if the CLI can run here.
 
 ## AGENTS.md updates
-Proposed, not applied (AGENTS.md is edited only when you ask): a "Legal and store" decision listing the public routes, SUPPORT_EMAIL location, the privacy URL, and that deletion lives in Profile and on `/delete-account`.
+Applied on 2026-12-04 (Project decisions: Navigation, Data, Auth, Membership, Legal and store).
 
 ## Result
 Steps 1–3 are built.

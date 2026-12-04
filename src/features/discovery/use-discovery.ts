@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { HeartHandshake, Undo2 } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 
-import { ApiError, type DiscoveryProfile, type Page, type SwipeDecision, type Usage } from '@/api';
+import { ApiError, quotaDetails, type DiscoveryProfile, type Page, type SwipeDecision, type Usage } from '@/api';
 import { useSession } from '@/features/auth/session-provider';
 import { membershipKeys } from '@/features/membership/membership-provider';
 import { useMembership } from '@/features/membership/use-membership';
@@ -66,24 +66,32 @@ export function useDiscovery() {
   const profiles = deck.data?.items ?? [];
   const { refetch } = deck;
   // Unknown usage (still loading, offline) never blocks a like: the server has the final say.
-  const likesLeft = usage?.likes.remaining ?? null;
+  const likesMeter = usage?.quotas.likes.daily ?? null;
+  const likesLeft = likesMeter?.remaining ?? null;
   const canLike = likesLeft === null || likesLeft > 0;
 
   const adjustLikes = useCallback(
     (delta: number) =>
-      queryClient.setQueryData<Usage>(membershipKeys.usage(userId), (u) =>
-        u ? { ...u, likes: { ...u.likes, used: u.likes.used + delta, remaining: Math.max(0, u.likes.remaining - delta) } } : u,
-      ),
+      queryClient.setQueryData<Usage>(membershipKeys.usage(userId), (u) => {
+        if (!u) return u;
+        const m = u.quotas.likes.daily;
+        const daily = { ...m, used: m.used + delta, remaining: Math.max(0, m.remaining - delta) };
+        return { ...u, quotas: { ...u.quotas, likes: { daily } } };
+      }),
     [queryClient, userId],
   );
 
-  const explainLikeLimit = useCallback(() => {
-    const limit = usage?.likes.limit;
-    showBanner({
-      title: 'That’s today’s likes',
-      message: `You’ve used ${limit ? `all ${limit}` : 'today’s'} likes. More at ${usage ? resetTime(usage.likes.resetAt) : 'midnight UTC'}. Passing is unlimited.`,
-    });
-  }, [usage]);
+  const explainLikeLimit = useCallback(
+    (fromServer?: { limit: number; resetAt: string } | null) => {
+      const limit = fromServer?.limit ?? likesMeter?.limit;
+      const resetAt = fromServer?.resetAt ?? likesMeter?.resetAt;
+      showBanner({
+        title: 'That’s today’s likes',
+        message: `You’ve used ${limit ? `all ${limit}` : 'today’s'} likes. More at ${resetAt ? resetTime(resetAt) : 'midnight UTC'}. Passing is unlimited.`,
+      });
+    },
+    [likesMeter],
+  );
 
   const decide = useMutation({
     mutationFn: ({ profile, decision }: { profile: DiscoveryProfile; decision: SwipeDecision }) =>
@@ -98,8 +106,12 @@ export function useDiscovery() {
       // The server refused: the card comes back so nothing is silently lost.
       putBack(profile);
       if (decision === 'pass') setLastPass(null);
-      if (error instanceof ApiError && error.code === 'LIKE_LIMIT') {
-        explainLikeLimit();
+      const quota = quotaDetails(error);
+      if (quota?.feature === 'likes') {
+        explainLikeLimit(quota);
+      } else if (error instanceof ApiError && error.status === 404) {
+        // Gone, blocked or deleted since the deck loaded: drop it rather than bring it back.
+        removeFromDeck(profile.id);
       } else {
         showBanner({ title: 'That didn’t save', message: 'Check your connection and try again.' });
       }
@@ -136,14 +148,22 @@ export function useDiscovery() {
         return;
       }
       setLastPass(null);
-      showBanner({ title: 'Can’t undo that', message: error instanceof ApiError ? error.message : 'Please try again.' });
+      const quota = quotaDetails(error);
+      showBanner({
+        title: 'Can’t undo that',
+        message: quota
+          ? `You’ve used today’s ${quota.limit} undos. More at ${resetTime(quota.resetAt)}.`
+          : error instanceof ApiError && error.code === 'NOTHING_TO_UNDO'
+            ? 'That profile isn’t available to bring back.'
+            : 'Please try again.',
+      });
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: membershipKeys.usage(userId) }),
   });
 
   const onUndo = useCallback(() => {
     // Free members see what Undo is part of; the server re-checks the plan either way.
-    if (!subscription?.capabilities.undoPass) {
+    if (!subscription?.capabilities.undoLastPass) {
       router.push({ pathname: '/paywall', params: { reason: 'undo' } });
       return;
     }
@@ -166,8 +186,8 @@ export function useDiscovery() {
     commonGroundFor,
     canLike,
     likesLeft,
-    likeLimit: usage?.likes.limit ?? null,
-    onLikeBlocked: explainLikeLimit,
+    likeLimit: likesMeter?.limit ?? null,
+    onLikeBlocked: () => explainLikeLimit(),
     canUndo: lastPass !== null,
     undoing: undo.isPending,
     onUndo,

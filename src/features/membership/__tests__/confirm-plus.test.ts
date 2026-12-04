@@ -5,13 +5,13 @@ import { confirmPlus } from '../confirm-plus';
 
 const sub = (plan: 'free' | 'plus'): Subscription => ({
   plan,
-  state: plan === 'plus' ? 'active' : 'none',
-  entitlementIds: plan === 'plus' ? ['blinger_plus'] : [],
+  state: plan === 'plus' ? 'active' : 'never_subscribed',
+  activeEntitlements: plan === 'plus' ? ['blinger_plus'] : [],
   expiresAt: null,
   willRenew: null,
-  store: null,
   lastVerifiedAt: null,
-  capabilities: MOCK_CATALOG[plan],
+  stale: false,
+  capabilities: MOCK_CATALOG[plan].capabilities,
   catalog: MOCK_CATALOG,
 });
 

@@ -15,11 +15,11 @@ import { useManageSubscription, useMembership, usePurchase, useRefreshMembership
 /** Profile card: plan status, billing-issue banner, manage, restore and the way into Plus. */
 export function MembershipCard() {
   const { billing } = useMembershipContext();
-  const { subscription, isPlus } = useMembership();
+  const { subscription, isPlus, premiumUnavailable } = useMembership();
   const manage = useManageSubscription();
   const refresh = useRefreshMembership();
   const { state, restore } = usePurchase();
-  const billingIssue = subscription?.state === 'billing_issue' || subscription?.state === 'grace';
+  const billingIssue = subscription?.state === 'billing_issue' || subscription?.state === 'grace_period';
 
   const openManage = async () => {
     if (!(await manage())) {
@@ -35,7 +35,12 @@ export function MembershipCard() {
   return (
     <View style={styles.card}>
       <AppText variant="heading">Membership</AppText>
-      <AppText variant="body">{statusLine(subscription)}</AppText>
+      <AppText variant="body">{statusLine(subscription, { unavailable: premiumUnavailable })}</AppText>
+      {subscription?.stale ? (
+        <AppText variant="caption" color="textMuted">
+          Shown from your last confirmed check while we reconnect to the store.
+        </AppText>
+      ) : null}
 
       {billingIssue ? (
         <View style={styles.alert} accessibilityRole="alert">
@@ -61,7 +66,7 @@ export function MembershipCard() {
         onPress={restore}
       />
 
-      {billing.kind === 'mock' && subscription && subscription.state !== 'none' ? (
+      {billing.kind === 'mock' && subscription && subscription.state !== 'never_subscribed' ? (
         <View style={styles.preview}>
           <AppText variant="caption" color="textMuted">
             Preview only: simulate what the store reports.
