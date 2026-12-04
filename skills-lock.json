@@ -1,0 +1,100 @@
+{
+  "skills": {
+    "argent-android-emulator-setup": {
+      "computedHash": "c0a181a75b6f297a08496900eaa17827e047baddb09993733e9fa2e585408471",
+      "source": "./node_modules/@swmansion/argent/skills",
+      "sourceType": "local"
+    },
+    "argent-create-e2e": {
+      "computedHash": "963402223ef5ca7c3626f2ec01a2587090e837de595d9aa51cc09dafd573d4dd",
+      "source": "./node_modules/@swmansion/argent/skills",
+      "sourceType": "local"
+    },
+    "argent-device-interact": {
+      "computedHash": "70cca063a053d274355a3dcbef0430c893c4f4decc7297cf40a52b072b94c7ac",
+      "source": "./node_modules/@swmansion/argent/skills",
+      "sourceType": "local"
+    },
+    "argent-ios-device-interact": {
+      "computedHash": "1ace3c3b763406182360e0b54f5504adc048949353699e85e5c37d085cd4fba3",
+      "source": "./node_modules/@swmansion/argent/skills",
+      "sourceType": "local"
+    },
+    "argent-ios-device-setup": {
+      "computedHash": "65d976c559f9e3764cb6b89014f38212da345e11aec01b61aef6b702a23025d1",
+      "source": "./node_modules/@swmansion/argent/skills",
+      "sourceType": "local"
+    },
+    "argent-ios-simulator-setup": {
+      "computedHash": "20ad8f43c622fdb2aedb477e5ccd9bc5008313221d1000a5c8f489c30035d31f",
+      "source": "./node_modules/@swmansion/argent/skills",
+      "sourceType": "local"
+    },
+    "argent-lens": {
+      "computedHash": "be0e9f4884562f839a5e4bed57ccd2756dcfdaa55b4629414bb908dd9ad28bf0",
+      "source": "./node_modules/@swmansion/argent/skills",
+      "sourceType": "local"
+    },
+    "argent-macos-app-interact": {
+      "computedHash": "f774e3fc6879cee1a49e41d9c31c8307a5dff151dd208e14da2f8b19dff35e59",
+      "source": "./node_modules/@swmansion/argent/skills",
+      "sourceType": "local"
+    },
+    "argent-metro-debugger": {
+      "computedHash": "b96e69bd6a65f7ee382934deb6407bce13c2963e29ea942d52812d40fa8181da",
+      "source": "./node_modules/@swmansion/argent/skills",
+      "sourceType": "local"
+    },
+    "argent-native-profiler": {
+      "computedHash": "8a5e3609d8115fe11a1b320fadee3306bc9b0a0aa9521084d1861a24a24c7f09",
+      "source": "./node_modules/@swmansion/argent/skills",
+      "sourceType": "local"
+    },
+    "argent-qa-e2e": {
+      "computedHash": "e0f27ccf4da513086a1c795548ad4bd767e2ed14728b8fc2797af6c5f1307368",
+      "source": "./node_modules/@swmansion/argent/skills",
+      "sourceType": "local"
+    },
+    "argent-react-native-app-workflow": {
+      "computedHash": "52fb184430a8fad846133708e9e86d13761b06172cfea96de8b9a75e736e9d11",
+      "source": "./node_modules/@swmansion/argent/skills",
+      "sourceType": "local"
+    },
+    "argent-react-native-optimization": {
+      "computedHash": "3a63c1d10b0e01b892d0e93584aa70263f593008f79f3ce254fee4ea4636fd92",
+      "source": "./node_modules/@swmansion/argent/skills",
+      "sourceType": "local"
+    },
+    "argent-react-native-profiler": {
+      "computedHash": "505f958ada6e421153124455fd2d8907b1d7ace4759fd6f1422e1cd17de0e0da",
+      "source": "./node_modules/@swmansion/argent/skills",
+      "sourceType": "local"
+    },
+    "argent-screen-recording": {
+      "computedHash": "30b067a22db8580ab745a94217830d09dd80273aa5db3bc3f848868ab35e8442",
+      "source": "./node_modules/@swmansion/argent/skills",
+      "sourceType": "local"
+    },
+    "argent-screenshot-diff": {
+      "computedHash": "3d70d8b1ee9c7bc6dc2b322b4d9fc85e11f52e595591446c4fef054bf2e7b71d",
+      "source": "./node_modules/@swmansion/argent/skills",
+      "sourceType": "local"
+    },
+    "argent-settings-permissions": {
+      "computedHash": "5c8e6439db2e38dc62e61192f8fd535613078a99a6a42389ded83f1739dde378",
+      "source": "./node_modules/@swmansion/argent/skills",
+      "sourceType": "local"
+    },
+    "argent-test-ui-flow": {
+      "computedHash": "e258c2d039b7aa00b0d44ca96af390c6f4027335bbefe8d31204f3337a54b2d7",
+      "source": "./node_modules/@swmansion/argent/skills",
+      "sourceType": "local"
+    },
+    "argent-tv-interact": {
+      "computedHash": "d11c7de11326d683a15ecca484a2ec79148c87db1c297826d6d2c26424519ede",
+      "source": "./node_modules/@swmansion/argent/skills",
+      "sourceType": "local"
+    }
+  },
+  "version": 2
+}

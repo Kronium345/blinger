@@ -1,0 +1,110 @@
+import { useQuery } from '@tanstack/react-query';
+import { Bell, BellRing, LogOut, Sparkles } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+
+import { dataSource, GOAL_LABELS } from '@/api';
+import { Button } from '@/components/ui/button';
+import { Chip } from '@/components/ui/chip';
+import { Screen } from '@/components/ui/screen';
+import { AppText } from '@/components/ui/text';
+import { useSession } from '@/features/auth/session-provider';
+import { showBanner } from '@/lib/notifications/banner';
+import { notificationPermission, requestNotificationPermission, type PermissionState } from '@/lib/notifications/notifications';
+import { colors, radius, spacing } from '@/theme';
+
+const PROVIDER_LABEL = { apple: 'Apple', google: 'Google', demo: 'Demo' } as const;
+
+export function ProfileScreen() {
+  const { session, api, signOut } = useSession();
+  const me = useQuery({ queryKey: ['me'], queryFn: () => api.me.getProfile() });
+  const [permission, setPermission] = useState<PermissionState | null>(null);
+
+  useEffect(() => {
+    notificationPermission().then(setPermission);
+  }, []);
+
+  const enableNotifications = async () => {
+    const granted = await requestNotificationPermission();
+    setPermission(granted ? 'granted' : 'denied');
+    showBanner(
+      granted
+        ? { title: 'Notifications on', message: 'We’ll only send generic alerts, never names or messages.', icon: BellRing }
+        : { title: 'Notifications are off', message: 'You can turn them on in system settings.' },
+    );
+  };
+
+  return (
+    <Screen>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <AppText variant="title">Profile</AppText>
+
+        <View style={styles.card}>
+          <AppText variant="heading">{me.data?.displayName ?? '…'}</AppText>
+          <AppText variant="caption" color="textMuted">
+            Signed in with {session ? PROVIDER_LABEL[session.provider] : '…'} · {session?.isDemo || dataSource === 'mock' ? 'mock data' : 'Blinger API'}
+          </AppText>
+          {me.data ? (
+            <>
+              <AppText variant="overline" color="textMuted" style={styles.section}>
+                LOOKING FOR
+              </AppText>
+              <View style={styles.chips}>
+                {me.data.goals.map((g) => (
+                  <Chip key={g} label={GOAL_LABELS[g]} />
+                ))}
+              </View>
+              <AppText variant="overline" color="textMuted" style={styles.section}>
+                INTERESTS
+              </AppText>
+              <View style={styles.chips}>
+                {me.data.interests.map((i) => (
+                  <Chip key={i} label={i} />
+                ))}
+              </View>
+            </>
+          ) : null}
+          <AppText variant="caption" color="textMuted" style={styles.section}>
+            Profile editing, photos and optional self-identification arrive with the Blinger API. Anything you share about
+            your identity will always be optional and only shown if you choose.
+          </AppText>
+        </View>
+
+        <View style={styles.card}>
+          <AppText variant="heading">Notifications</AppText>
+          <AppText variant="caption" color="textMuted">
+            Opt in to hear about new matches. Alerts never include names, photos or messages.
+          </AppText>
+          {permission === 'unsupported' ? (
+            <AppText variant="caption">Not available in the web preview.</AppText>
+          ) : (
+            <Button
+              label={permission === 'granted' ? 'Notifications are on' : 'Turn on notifications'}
+              variant="outline"
+              size="md"
+              icon={permission === 'granted' ? BellRing : Bell}
+              disabled={permission === 'granted'}
+              onPress={enableNotifications}
+            />
+          )}
+          <Button
+            label="Preview the match banner"
+            variant="ghost"
+            size="md"
+            icon={Sparkles}
+            onPress={() => showBanner({ title: 'It’s mutual!', message: 'This is how a new match will look.', icon: Sparkles })}
+          />
+        </View>
+
+        <Button label="Sign out" variant="secondary" icon={LogOut} onPress={signOut} />
+      </ScrollView>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { gap: spacing.lg, paddingVertical: spacing.md, paddingBottom: spacing.xxxl },
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm },
+  section: { marginTop: spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+});

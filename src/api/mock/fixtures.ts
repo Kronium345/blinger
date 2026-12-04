@@ -1,0 +1,133 @@
+/**
+ * FICTIONAL DEMO PROFILES — NOT REAL PEOPLE.
+ *
+ * These replace the tutorial's `assets/data/users.js`, which used a real developer and
+ * public figures with remote photos. Every name, age, area, bio and prompt below is
+ * invented for local development and review builds. No photographs are used: each
+ * profile gets original abstract artwork (`illustration.seed`), so no likeness or
+ * image rights are involved. Never seed these into a live member pool.
+ *
+ * No ethnicity, hair colour or other self-identification is attached to fixtures:
+ * those are optional, member-disclosed fields that discovery never exposes.
+ */
+import type { DiscoveryProfile, MyProfile } from '../types';
+
+export const DEMO_ME: MyProfile = {
+  id: 'demo-me',
+  displayName: 'You (demo)',
+  goals: ['long-term', 'new-friends'],
+  interests: ['Live music', 'Cooking', 'Hiking', 'Film photography', 'Board games'],
+};
+
+export const DEMO_PROFILES: DiscoveryProfile[] = [
+  {
+    id: 'demo-01',
+    displayName: 'Amara',
+    age: 29,
+    areaLabel: 'South London',
+    bio: 'Architect by day, amateur baker by night. Looking for someone who will judge my sourdough honestly.',
+    goals: ['long-term'],
+    interests: ['Cooking', 'Architecture', 'Live music', 'Cycling'],
+    prompt: { question: 'A perfect Sunday looks like…', answer: 'Farmers market, long lunch, and a gig I have never heard of.' },
+    photos: [],
+    illustration: { seed: 11 },
+    isFixture: true,
+  },
+  {
+    id: 'demo-02',
+    displayName: 'Rory',
+    age: 33,
+    areaLabel: 'Manchester',
+    bio: 'Secondary school science teacher. I will absolutely explain why the sky is blue if you ask.',
+    goals: ['long-term', 'figuring-it-out'],
+    interests: ['Hiking', 'Board games', 'Astronomy', 'Podcasts'],
+    prompt: { question: 'I geek out about…', answer: 'Dark-sky parks. I have a list and I am working through it.' },
+    photos: [],
+    illustration: { seed: 27 },
+    isFixture: true,
+  },
+  {
+    id: 'demo-03',
+    displayName: 'Kemi',
+    age: 26,
+    areaLabel: 'Birmingham',
+    bio: 'Product designer, plant parent, reformed night owl. Tell me your favourite album of the year.',
+    goals: ['new-friends', 'something-casual'],
+    interests: ['Film photography', 'Plants', 'Live music', 'Yoga'],
+    prompt: { question: 'Green flags I look for…', answer: 'Asks follow-up questions. Remembers the answers.' },
+    photos: [],
+    illustration: { seed: 42 },
+    isFixture: true,
+  },
+  {
+    id: 'demo-04',
+    displayName: 'Fionn',
+    age: 31,
+    areaLabel: 'Glasgow',
+    bio: 'Sound engineer. Fluent in sarcasm and terrible puns. Hoping to find a hiking partner who likes pubs at the end.',
+    goals: ['long-term'],
+    interests: ['Hiking', 'Live music', 'Cooking', 'Football'],
+    prompt: { question: 'The way to win me over is…', answer: 'A homemade curry and a strong opinion about it.' },
+    photos: [],
+    illustration: { seed: 58 },
+    isFixture: true,
+  },
+  {
+    id: 'demo-05',
+    displayName: 'Zara',
+    age: 35,
+    areaLabel: 'Leeds',
+    bio: 'Paediatric nurse, salsa beginner, aunt of three. Big on kindness, small on small talk.',
+    goals: ['long-term'],
+    interests: ['Dancing', 'Travel', 'Cooking', 'Volunteering'],
+    prompt: { question: 'Together we could…', answer: 'Take a salsa class and be bad at it together.' },
+    photos: [],
+    illustration: { seed: 73 },
+    isFixture: true,
+  },
+  {
+    id: 'demo-06',
+    displayName: 'Callum',
+    age: 28,
+    areaLabel: 'Bristol',
+    bio: 'Junior developer and weekend climber. Will trade bouldering tips for restaurant recommendations.',
+    goals: ['figuring-it-out', 'new-friends'],
+    interests: ['Climbing', 'Board games', 'Film photography', 'Coffee'],
+    prompt: { question: 'A small thing that makes my day…', answer: 'When the barista gets the latte art right.' },
+    photos: [],
+    illustration: { seed: 86 },
+    isFixture: true,
+  },
+  {
+    id: 'demo-07',
+    displayName: 'Nia',
+    age: 30,
+    areaLabel: 'Cardiff',
+    bio: 'Community radio host. Collector of vinyl, cookbooks and good stories.',
+    goals: ['long-term', 'new-friends'],
+    interests: ['Live music', 'Cooking', 'Reading', 'Podcasts'],
+    prompt: { question: 'Ask me about…', answer: 'The time I accidentally interviewed my own childhood hero.' },
+    photos: [],
+    illustration: { seed: 95 },
+    isFixture: true,
+  },
+  {
+    id: 'demo-08',
+    displayName: 'Ewan',
+    age: 34,
+    areaLabel: 'Edinburgh',
+    bio: 'Chef turned food writer. I take brunch seriously and myself less so.',
+    goals: ['something-casual', 'long-term'],
+    interests: ['Cooking', 'Travel', 'Hiking', 'Wine'],
+    prompt: { question: 'My most controversial opinion…', answer: 'Pineapple belongs in a curry, not on a pizza.' },
+    photos: [],
+    illustration: { seed: 104 },
+    isFixture: true,
+  },
+];
+
+/**
+ * Fixtures that "already liked" the demo member, so a like on them shows the match flow.
+ * Purely a demo device; the real rule (reciprocal likes create one match) lives in api-blinger.
+ */
+export const DEMO_LIKED_YOU = new Set(['demo-01', 'demo-04', 'demo-07']);

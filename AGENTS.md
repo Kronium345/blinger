@@ -1,41 +1,123 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+# AGENTS.md — Blinger
+
+Expo SDK 58 / React Native 0.88 / TypeScript app. Prioritise mobile-first patterns, performance, accessibility and cross-platform behaviour. Backend: `../../api-blinger` (Node.js, Express, MongoDB; not built yet).
 
 ## Expo has changed — do not trust your training data
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+Expo ships breaking changes every SDK release. Before writing code that touches an Expo, EAS or React Native API:
+1. Read the `expo` major version in `package.json` (58).
+2. Fetch the matching docs: `https://docs.expo.dev/versions/v58.0.0/`, or https://docs.expo.dev/llms.txt for anything else. Never answer from memory.
+3. Load the matching skill first: Expo skills (`expo-*`, Claude Code plugin; copies for other agents in `.agents/skills/`), Argent skills (`argent-*`) for driving simulators/emulators.
 
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+Versions that differ from older tutorials: Gesture Handler **3** (hook API: `usePanGesture({ onActivate, onUpdate, onDeactivate })`; `Gesture.Pan()` is legacy), Reanimated **4** + `react-native-worklets` (`scheduleOnRN`, not `runOnJS`; `.get()/.set()` on shared values), TypeScript **6** (no automatic `@types/*`: list them in `tsconfig.json` `types`), `Tabs` from `expo-router/js-tabs`, `NativeTabs` from `expo-router/native-tabs`.
 
 ## Commands
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
-
 ```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
+npx expo install <package>  # ALWAYS instead of npm install for app deps (SDK-compatible versions)
+npm start                   # expo start (dev client or Expo Go)
+npm run typecheck           # tsc --noEmit
+npm run lint                # expo lint (ESLint 9 flat config)
+npm test                    # jest-expo unit tests
+npm run doctor              # expo-doctor
+npm run generate:icons      # re-render icon, adaptive icons, splash, favicon from the brand mark
 ```
+Run typecheck, lint, tests and doctor before declaring any task done. On this 8 GB Windows machine Metro exports can run out of memory: add `--max-workers 1` to `expo export`.
 
-Run lint and typecheck before declaring any task done.
+## Project decisions (Phase 1)
 
-## Navigation & Routing
+- **Structure:** routes only in `src/app/` (thin files that re-export screens). Features in `src/features/{auth,discovery,profile,safety}/`, backend contract in `src/api/`, theme in `src/theme/`, shared UI in `src/components/ui/`, brand in `src/components/brand/`, infrastructure in `src/lib/`. Business logic stays out of components and is unit-tested (`__tests__/` next to the code).
+- **Navigation:** root `Stack` with `Stack.Protected`: signed-out → `welcome`; signed-in → `(tabs)` (Discover, Matches, Profile) and `safety/[profileId]` (form sheet). `NativeTabs` on iOS/Android; `(tabs)/_layout.web.tsx` uses JS tabs because NativeTabs' web panel collapses full-height screens.
+- **Data:** screens call only `useSession().api` (a `BlingerApi`, `src/api/blinger-api.ts`). `EXPO_PUBLIC_DATA_SOURCE=mock` (default) uses in-memory fictional fixtures; `api` uses `createHttpApi` against `EXPO_PUBLIC_API_URL`. Each method documents its REST route; keep the mock's rules identical to the server's. Demo sessions always use the mock. Server state via TanStack Query (in-memory only).
+- **Auth:** Apple (`expo-apple-authentication`) and Google (`@react-native-google-signin/google-signin`, lazy-loaded, hidden in Expo Go) return a provider ID token → `api.auth.signInWithProvider` → Blinger session stored only in SecureStore. The **server** verifies provider tokens; the mock does not. Google needs `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` / `_IOS_CLIENT_ID` and a development build; the iOS URL scheme comes from `plugins/with-google-sign-in-ios-scheme.js`.
+- **Design system:** tokens in `src/theme/` (`colors` semantic roles over `palette`, `spacing`, `radius`, `typography`, `motion`, `touchTarget`). No hex outside `src/theme/` and `scripts/`. Text through `AppText`; buttons through `Button`. `tw` (twrnc) is bound to the same tokens (`bg-primary`, `p-screen`, `rounded-xl`); use either `tw` or `StyleSheet` with tokens, never raw values. Every new text/fill pairing gets a row in `src/theme/__tests__/contrast.test.ts`. Light mode only for now. System fonts.
+- **Brand:** original heart + four-point spark mark (`src/components/brand/brand-mark.tsx`, same paths as `scripts/generate-brand-assets.mjs`). Icons are `lucide-react-native` (tabs use SF Symbols / Material). Google "G" in `assets/brand/google-g.svg` is Google's mark, used only on the Google sign-in button per their branding rules.
+- **Discovery:** `SwipeDeck` (only the top card takes gestures; velocity-projected commit; reduced motion = no fly-off) plus equivalent Like/Pass buttons and screen-reader actions. Cards lead with goals, Common Ground (`findCommonGround`: shared interests and goals only) and a prompt; every card has report/block. Fixture art is abstract (`ProfileArt`), never faces or skin tones.
+- **Notifications:** `expo-notifications`, local only, opt-in from Profile, generic text with no names or messages. Foreground notifications and in-app events show the Dynamic Island banner (`showBanner`, `src/lib/notifications/banner.ts`; component ported from havenly/oq-agile-athletes in `src/components/ui/dynamic-notifications/`, Skia + expo-blur; plain banner on web). Push tokens come later with api-blinger.
+- **Provenance:** keep `THIRD_PARTY_NOTICES.md` and `assets/ATTRIBUTIONS.md` current when adapting code or adding assets.
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+## Mission and scope
+Build an original adult dating app celebrating Black and redheaded communities and welcoming respectful adults of all backgrounds. Working tagline: **Different roots. Real connections.** Use voluntary self-identification, allow overlapping identities, and never infer ethnicity from photographs or names. Do not gate membership on race or hair colour. These are proposed product decisions, not confirmed requirements. Target iOS and Android; UK pilot is a hypothesis, not an established market.
 
-## Building with EAS
+## Source baseline
+- Reference: https://github.com/VadimNotJustDev/TinderClone (MIT, copyright 2021 Vadim Savin; retain license and copyright notice when reusing substantial code).
+- Tutorial: https://www.youtube.com/watch?v=n1o9sEiiydo (direct video could not be opened during research).
+- Backend series: https://www.youtube.com/watch?v=Wt8jo1znYWA (part 2, AWS Amplify), https://www.youtube.com/watch?v=-TvKK5Mo__s (part 3).
+- Repository package.json lists React 17.0.1, React Native 0.64.2, gesture-handler ^1.10.3, Reanimated ^2.0.0; it is a bare RN JavaScript project, not a modern Expo project. Do not install these versions into a new Expo project. No backend dependency is present in the inspected package manifest.
+- Clone separately as a reference: `git clone https://github.com/VadimNotJustDev/TinderClone.git blinger-reference`. Create a fresh app: `npx create-expo-app@latest blinger`. Use current compatible Expo SDK, TypeScript, Expo Router, `npx expo install` for native dependencies, and `npx expo-doctor`. Verify current setup docs before choosing Reanimated configuration. Use development builds as needed. Do not copy native folders, old lockfile or Babel config wholesale. Record provenance and preserve MIT notice for adapted code.
 
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
+## Product differentiation
+- Spark: original swipe discovery with equivalent accessible Like/Pass buttons; cards show goals and shared interests, not just photos.
+- Common Ground: compatibility explanations from mutually disclosed interests, goals and preferences; no race-based scoring. Let users edit inputs and opt out.
+- Break the Ice: matched adults optionally answer a shared prompt privately, reveal both responses when both submit, allow skip and normal chat. Never force disclosure.
+- Safety: report/block from cards, matches, messages and profiles; unmatch; moderation queue and appeal process; adult-only safeguards; no public hot-or-not rankings, random anonymous chat or explicit content.
+- Circles and events are post-MVP only; do not add unmoderated UGC.
+- No Tinder name, flame icon, copy, screenshots, proprietary artwork, or pixel-identical layouts. A demographic reskin is not sufficient under Apple 4.3(b).
 
-## Rules
+## Visual system
+Use semantic tokens in `src/theme/` (or project-equivalent). Proposed warm editorial look, not skin-tone coding.
+| Token | Hex | Use |
+|---|---|---|
+| ink | #291A23 | Main text, dark brand surface |
+| copper | #A44825 | Primary action with cream text |
+| copperLight | #C66C3B | Decorative highlights, not small text on cream |
+| cream | #FFF2DD | Main background, text on ink |
+| sand | #F3D0A6 | Secondary surfaces |
+| plum | #69445D | Secondary action, text on cream |
+| sage | #28634E | Success/like |
+| error | #A52F40 | Errors, destructive actions |
+| white | #FFFFFF | Cards |
+Use WCAG AA contrast checks (4.5:1 normal text, 3:1 large text), dynamic type, 44pt iOS/48dp Android targets, reduced motion, screen-reader labels and non-colour status cues. Never use colours to classify people. Prefer system font or licensed Manrope/DM Sans; verify font licenses. Original heart/spark motif, no flame. Use a restrained copper/cream/ink palette with generous whitespace. Avoid photo-only ratings.
 
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+## Uploaded archive audit (done in Phase 1, see docs/tutorial-asset-audit.md)
+`TinderAssets.zip` contains `TinderAssets/TinderPresentation.pdf` (not reviewed), `icons.txt`, `assets/images/LIKE.png`, `assets/images/nope.png`, `assets/data/users.js`, and macOS metadata. No local profile photos or full app source found in archive. `users.js` contains five fixtures, including duplicated Vadim and public figures Elon Musk, Zuck and Jeffrey Bezos, with external S3 URLs. Replace all names, bios, URLs and IDs with fictional test fixtures; never publish these as genuine users. Replace LIKE/nope graphics with accessible original text/vector controls. `icons.txt` includes Tinder icon and undo/cross/star/heart/flash references; replace Tinder branding, select original navigation/actions, and verify icon names against installed Expo icon library. Remove __MACOSX and .DS_Store. Presentation content not audited; do not assume rights to its imagery.
+
+## Images and licensing
+Unsplash is suitable for visual research, backgrounds and licensed editorial-style imagery. Recognizable people may need separate permission, especially when presented as dating users or endorsers. Never populate a live dating pool with stock photos or fake profiles. Use consented adult models or clearly marked synthetic/illustrated test fixtures in isolated review/demo environments. Maintain `assets/ATTRIBUTIONS.md` with source URL, photographer, license/date, model release and approved usage. Candidate reference pages (not cleared for dating profile use):
+- https://unsplash.com/s/photos/black-woman-portrait
+- https://unsplash.com/s/photos/black-man-portrait
+- https://unsplash.com/s/photos/red-hair
+- https://unsplash.com/photos/woman-with-red-curly-hair-and-freckles-smiling-H9gsDnEwNkw
+- https://unsplash.com/photos/a-close-up-of-a-woman-with-red-hair-qtptQD9vaEQ
+- https://unsplash.com/s/photos/coffee-date
+- https://unsplash.com/terms
+No assets downloaded or releases verified. Use original vector onboarding illustrations or released imagery in production. Store private user uploads separately from bundled assets.
+
+## Architecture (proposed)
+Mobile: Expo + TypeScript, Expo Router, compatible Gesture Handler/Reanimated, TanStack Query, lightweight local UI state; use Expo SecureStore for refresh credentials and avoid storing sensitive profiles in unencrypted persistent caches. API: Node.js supported LTS, Express, TypeScript, MongoDB/Mongoose, Zod validation, object storage (private S3-compatible bucket), Socket.IO only if needed, background worker for moderation and notifications. Managed authentication preferred; otherwise use strong password hashing, short access tokens, rotating refresh tokens with hashed storage and revocation. Never ship backend secrets in EXPO_PUBLIC variables. Use TLS, server-side authorization, request rate limits and redacted logs. Keep environment examples secret-free.
+
+Suggested structure (adapt after inspecting actual repo): `app/`, `src/features/{auth,profiles,discovery,matches,chat,safety}/`, `src/{api,theme,components}/`, `assets/`, `server/src/{routes,services,models,middleware,workers}/`, `docs/`. Separate mobile/server env and test databases. Keep business logic out of UI components.
+
+Data model: User (auth ID, adult eligibility, status), Profile (display name, age display, bio, coarse location, approved photo references, interests, goals), Consent (purpose, version, timestamp, withdrawal), optional sensitive self-identification stored with restricted access, Preference (age range, distance, goals), Like (actor/target unique pair), Match (canonical sorted pair unique index), PromptResponse (match/member unique pair), Message (match, sender, body, timestamp), Block, Report, ModerationAction, RefreshSession. TTL only where retention policy allows. Do not expose DOB, exact location or private identity data through discovery. Use geospatial indexes for approximate nearby discovery if required. No sensitive attributes in analytics or push payloads.
+
+REST sketch: `/v1/me`, `/v1/me/profile`, `/v1/me/consents`, `/v1/discovery`, `/v1/likes`, `/v1/matches`, `/v1/matches/:id/messages`, `/v1/matches/:id/prompts`, `/v1/blocks`, `/v1/reports`, `/v1/media/uploads`, `/v1/me/deletion`. Validate input, derive actor from authenticated session, check membership and blocks on every read/write/socket join, paginate, rate-limit, return consistent errors. Reciprocal likes create one match atomically (unique index/transaction); test concurrent likes. Blocking removes both parties from discovery and disables existing chat immediately. Media uploads require size/type checks, metadata stripping, quarantine, moderation and signed access; do not expose public bucket. Push notifications opt-in and generic. Provide export/deletion and documented retention, with limited justified safety retention.
+
+## Release and compliance gates
+- Apple: https://developer.apple.com/app-store/review/guidelines/ — 1.2 UGC safeguards, 4.1 copycats, 4.3(b) meaningful differentiation, 5.1 privacy/account deletion, 4.8 login when applicable, 3.1 payments where applicable. Verify current age rating and review rules at submission. Provide reviewer credentials, clearly labelled seeded demos, screenshots and a video explaining Common Ground and prompt flow. No approval guarantee.
+- Google Play: https://support.google.com/googleplay/android-developer/answer/14747720 and https://support.google.com/googleplay/android-developer/answer/16838200 — child safety standards, published CSAE prohibition, in-app reporting, safety contact and restrict minor access for core dating apps. Verify latest Data safety and account deletion requirements. Repetitive content can also be rejected.
+- UK GDPR: https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/lawful-basis/a-guide-to-lawful-basis/special-category-data — racial/ethnic origin and sexual orientation are special category data. Document Article 6 lawful basis and Article 9 condition; explicit consent is a candidate only when valid and freely given. Make collection optional, granular, revocable; do not infer sensitive traits. Assess DPIA, UK Online Safety Act/Ofcom applicability and equality law with qualified advice before launch. Set retention, privacy notice, terms, community guidelines and moderation operations. Adults only; self-declared DOB is not proof of age; assess proportionate age assurance. No real user data until safeguards operational.
+
+## Delivery order and tests
+1. Validate demand with opt-in landing page and interviews; test brand perception and local match density; do not claim active users that do not exist. Check UKIPO/trademarks and domain/handles.
+2. Scaffold clean Expo app; establish theme and navigation; port only useful gestures from reference; create clearly labelled fictional fixtures.
+3. Build distinctive discovery, shared interests and mutual prompt prototype; test with consenting adults.
+4. Build API, auth, private media, consent, profiles and matching; implement block/report before live chat. Add moderation tools and operational procedures.
+5. Test chat, deletion, consent withdrawal, authorization, concurrent likes, blocked users, upload abuse, accessibility and offline/error states. Unit + API integration + device E2E; run lint, typecheck, tests and expo-doctor before claiming success. Add CI; document commands actually available in repository.
+6. Closed beta in one market, measure genuine opt-in signups, active local match density, reciprocal matches and conversation quality; avoid collecting sensitive analytics. Submit a complete differentiated MVP; no monetization until core value and compliance validated.
+
+## Agent working rules
+Inspect files before edits; propose small scoped changes and maintain existing conventions. Never invent existing files or pretend commands succeeded. Do not run destructive commands or deploy without approval. Do not commit secrets, real user photos or sensitive data. Do not silently change product scope, add paid services or infer personal characteristics. Explain migrations, tradeoffs, tests actually executed and remaining blockers. Do not claim store approval, trademark clearance, image releases or production readiness without evidence.
+
+## How we build features
+
+For a new feature or a change across several files (small fixes skip this). Plans live in `prompts/` — read `prompts/AGENTS.md`.
+1. **Understand.** Read the code involved and the current docs/skills for the APIs you'll use.
+2. **Ask.** Batch real decisions (scope, visible behaviour, data shape) into one round of questions with options, recommended first.
+3. **Plan.** Copy `prompts/TEMPLATE.md` to `prompts/NN-feature-name.md` and fill it in, self-contained.
+4. **Stop and wait** for approval before writing app code; then set `Status: approved`.
+5. **Build** step by step, keeping the app working after each step.
+6. **Close out:** run Verification, add `## Result`, set `Status: done`, and move lasting decisions into this file (replace outdated rules rather than appending).
+
+## Reporting
+
+End code-changing work with: **Done** (outcome + files), **Verified** (each check ✅/❌ with evidence; never ✅ without running it), **You need to** (actions only the user can take), **Test it yourself** (steps ending in `Expected:`), **Notes** (defaults, trade-offs, follow-ups).
