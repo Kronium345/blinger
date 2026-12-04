@@ -16,7 +16,7 @@ Blinger's launcher icon, native splash, favicon and in-app headers all show one 
 - Licence files removed at the owner's request (LICENSE, THIRD_PARTY_NOTICES.md).
 
 ## Out of scope
-AGENTS.md edits (the brief forbids them), animated intro, onboarding/match screens (not built yet), dark mode.
+Animated intro, onboarding/match screens (not built yet), dark mode.
 
 ## Verification
 `npm run generate:icons`; PNG size/alpha check; contact sheet of icon, splash, adaptive masks, monochrome, favicon; `npx expo config --type public`; typecheck, lint, tests, doctor; Android and web exports; web preview of welcome and discover headers and the favicon.
@@ -25,4 +25,4 @@ AGENTS.md edits (the brief forbids them), animated intro, onboarding/match scree
 - Icon 1024² opaque RGB; splash, foreground, monochrome 1024² with alpha; favicon 64² (export emits a 48² `.ico`). All marks inside safe zones on circle and squircle masks.
 - Typecheck ✅, lint ✅, 46 tests ✅ (new: brand geometry reach/symmetry, session restore timeout), expo-doctor 20/20 ✅, `expo config` ✅, web + Android exports ✅, web preview ✅.
 - Not checked: native splash and launcher icon on a device (need a new native build; Expo Go shows its own).
-- AGENTS.md still names `brand-mark.tsx`, `assets/brand/google-g.svg` and `THIRD_PARTY_NOTICES.md`; update when the owner allows.
+- AGENTS.md updated afterwards with the owner's approval: Brand, new Icon and splash, Provenance and TinderClone reference rules.
