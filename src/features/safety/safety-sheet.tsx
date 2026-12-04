@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ban, Check, Flag, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
@@ -10,24 +10,31 @@ import { Button } from '@/components/ui/button';
 import { AppText } from '@/components/ui/text';
 import { useSession } from '@/features/auth/session-provider';
 import { useRemoveFromDeck } from '@/features/discovery/use-discovery';
+import { matchKeys } from '@/features/matches/match-keys';
+import { membershipKeys } from '@/features/membership/membership-provider';
 import { showBanner } from '@/lib/notifications/banner';
 import { colors, iconSize, radius, spacing, touchTarget } from '@/theme';
 
 const REASONS = Object.keys(REPORT_REASON_LABELS) as ReportReason[];
 
 /**
- * Report / block sheet, reachable from every discovery card (AGENTS.md › Safety).
+ * Report / block sheet, reachable from every discovery card and every match (AGENTS.md › Safety).
  * Both actions remove the person from discovery straight away.
  */
 export function SafetySheet() {
   const { profileId, name } = useLocalSearchParams<{ profileId: string; name?: string }>();
-  const { api } = useSession();
+  const { api, session } = useSession();
+  const userId = session?.userId ?? 'signed-out';
+  const queryClient = useQueryClient();
   const removeFromDeck = useRemoveFromDeck();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const who = name ?? 'this person';
 
   const done = (title: string, message: string) => {
     removeFromDeck(profileId);
+    // Blocking (and reporting, which blocks) ends any match with them.
+    queryClient.invalidateQueries({ queryKey: matchKeys.all(userId) });
+    queryClient.invalidateQueries({ queryKey: membershipKeys.received(userId) });
     showBanner({ title, message, icon: ShieldCheck });
     router.back();
   };

@@ -11,6 +11,8 @@ import { membershipKeys } from '@/features/membership/membership-provider';
 import { showBanner } from '@/lib/notifications/banner';
 import { colors, iconSize, radius, spacing } from '@/theme';
 
+import { matchKeys } from './match-keys';
+
 /**
  * "Likes you". Plus members see who liked them and can like back; Free members see an honest
  * count only (no blurred cards, no teasers) and a plain link to Plus.
@@ -26,6 +28,7 @@ export function LikesYou() {
     onSuccess: (result, profile) => {
       if (result.matched) {
         showBanner({ title: 'It’s mutual!', message: `You and ${profile.displayName} liked each other.`, icon: HeartHandshake });
+        queryClient.invalidateQueries({ queryKey: matchKeys.list(userId) });
       }
     },
     onError: (error) =>

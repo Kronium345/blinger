@@ -68,3 +68,11 @@ The app now collects a date of birth, a coarse area and, optionally, self-identi
       the precise and background location permissions (`app.json` › `android.blockedPermissions`).
 - [ ] **DPIA and legal review** of self-identification before real members use it.
 
+## Privacy declarations after matches (plan 07), for you to update
+
+- [ ] **Privacy Policy:** Break the Ice answers (user content shared with one match, revealed only once both have
+      answered, deleted when the match ends; a revealed answer is kept with a report for moderation for the safety
+      retention period).
+- [ ] **App Store privacy labels / Google Play Data safety:** Break the Ice answers count as *Other User Content* /
+      *Messages or other in-app content*: collected, linked to the user, not used for tracking or ads.
+

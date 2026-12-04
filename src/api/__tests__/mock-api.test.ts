@@ -8,7 +8,8 @@ describe('mock API', () => {
   it('only serves clearly labelled fictional fixtures with no photos', async () => {
     const api = make();
     const page = await api.discovery.getCandidates({ limit: 50 });
-    expect(page.items.length).toBe(DEMO_PROFILES.length);
+    // The demo member's seeded match (DEMO_MATCHES) never shows in Discover.
+    expect(page.items.length).toBe(DEMO_PROFILES.length - 1);
     for (const profile of page.items) {
       expect(profile.isFixture).toBe(true);
       expect(profile.id).toMatch(/^demo-/);
@@ -36,7 +37,7 @@ describe('mock API', () => {
 
   it('matches only on a like of someone who liked you', async () => {
     const api = createMockApi({ latencyMs: 0, likedYou: new Set(['demo-01']) });
-    await expect(api.likes.decide('demo-01', 'like')).resolves.toEqual({ matched: true, matchId: 'match-demo-01' });
+    await expect(api.likes.decide('demo-01', 'like')).resolves.toEqual({ matched: true, matchId: 'match-demo-me-demo-01' });
     await expect(api.likes.decide('demo-02', 'like')).resolves.toEqual({ matched: false, matchId: null });
   });
 

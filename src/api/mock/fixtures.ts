@@ -138,4 +138,17 @@ export const DEMO_PROFILES: DiscoveryProfile[] = [
  * Fixtures that "already liked" the demo member, so a like on them shows the match flow.
  * Purely a demo device; the real rule (reciprocal likes create one match) lives in api-blinger.
  */
+/**
+ * The demo member starts with one FICTIONAL match whose other side has already answered Break the
+ * Ice, so the reveal can be tried. Zara never appears in Discover for the demo member.
+ */
+export const DEMO_MATCHES = [
+  {
+    userId: 'demo-me',
+    otherId: 'demo-05',
+    theirAnswer: 'Finally finding a bakery that does proper sourdough. Small win, big joy.',
+    matchedAt: '2026-12-01T18:30:00Z',
+  },
+];
+
 export const DEMO_LIKED_YOU = new Set(['demo-01', 'demo-04', 'demo-07']);

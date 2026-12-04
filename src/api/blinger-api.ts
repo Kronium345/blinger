@@ -7,6 +7,9 @@ import type {
   IdentityOption,
   DatePlannerInput,
   DecisionResult,
+  Icebreaker,
+  MatchDetail,
+  MatchSummary,
   DiscoveryProfile,
   MyProfile,
   Page,
@@ -91,6 +94,16 @@ export interface BlingerApi {
     received(): Promise<ReceivedLikes>;
     /** POST /likes/undo — Plus only (403 PLUS_REQUIRED): restores the last pass (422 NOTHING_TO_UNDO). */
     undo(): Promise<{ profile: DiscoveryProfile }>;
+  };
+  matches: {
+    /** GET /matches?cursor= — active matches, newest first (30 a page). Free for everyone. */
+    list(cursor?: string | null): Promise<Page<MatchSummary>>;
+    /** GET /matches/:matchId — 404 when not yours, ended or blocked (indistinguishable). */
+    get(matchId: string): Promise<MatchDetail>;
+    /** PUT /matches/:matchId/icebreaker { answer } (Idempotency-Key) — 409 ALREADY_ANSWERED, 400 INVALID_TEXT. */
+    answer(matchId: string, answer: string): Promise<Icebreaker>;
+    /** POST /matches/:matchId/unmatch (Idempotency-Key) — ends it for both, silently and for good. */
+    unmatch(matchId: string): Promise<void>;
   };
   subscriptions: {
     /** GET /subscriptions/me — verified state, capabilities and the plan catalog. The only source of "is Plus". 503 PREMIUM_STATE_UNAVAILABLE when it can't be confirmed. */

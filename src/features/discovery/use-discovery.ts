@@ -6,6 +6,7 @@ import { useCallback, useState } from 'react';
 
 import { ApiError, quotaDetails, type DiscoveryProfile, type Page, type SwipeDecision, type Usage } from '@/api';
 import { useSession } from '@/features/auth/session-provider';
+import { matchKeys } from '@/features/matches/match-keys';
 import { membershipKeys } from '@/features/membership/membership-provider';
 import { useMembership } from '@/features/membership/use-membership';
 import { showBanner } from '@/lib/notifications/banner';
@@ -101,6 +102,7 @@ export function useDiscovery() {
       if (result.matched) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         showBanner({ title: 'It’s mutual!', message: `You and ${profile.displayName} liked each other.`, icon: HeartHandshake });
+        queryClient.invalidateQueries({ queryKey: matchKeys.list(userId) });
       }
     },
     onError: (error, { profile, decision }) => {

@@ -2,7 +2,8 @@ import type { BlingerApi } from '../blinger-api';
 import { ApiError, type AuthSession, type CoachResult, type CoachSuggestion, type DiscoveryProfile, type SwipeDecision } from '../types';
 
 import { conversationCoachTemplates, datePlannerTemplates, profileCoachTemplates } from './coach-templates';
-import { DEMO_LIKED_YOU, DEMO_ME, DEMO_PROFILES } from './fixtures';
+import { DEMO_LIKED_YOU, DEMO_MATCHES, DEMO_ME, DEMO_PROFILES } from './fixtures';
+import { createMatchStore, type MatchStore } from './match-store';
 import { createMembershipStore, type MembershipStore } from './membership-store';
 import { MOCK_PROFILE_OPTIONS } from './profile-options';
 import { createProfileStore, type ProfileStore } from './profile-store';
@@ -18,6 +19,8 @@ type MockOptions = {
   getAccessToken?: () => string | null;
   /** Own profiles; the demo member starts onboarded, Apple/Google mock members start without one. */
   profileStore?: ProfileStore;
+  /** Matches and Break the Ice; defaults to one seeded fictional match for the demo member. */
+  matchStore?: MatchStore;
 };
 
 const DEFAULT_PAGE = 5;
@@ -50,6 +53,7 @@ export function createMockApi({
   membership = createMembershipStore(),
   getAccessToken = () => null,
   profileStore = createProfileStore([DEMO_ME]),
+  matchStore = createMatchStore({ profiles, seed: DEMO_MATCHES }),
 }: MockOptions = {}): BlingerApi {
   const decidedByUser = new Map<string, Map<string, SwipeDecision>>();
   const blockedByUser = new Map<string, Set<string>>();
@@ -59,7 +63,8 @@ export function createMockApi({
   const userId = () => mockUserIdFromToken(getAccessToken());
   const decided = () => {
     const id = userId();
-    if (!decidedByUser.has(id)) decidedByUser.set(id, new Map());
+    // Seeded matches count as mutual likes already, so they never show in Discover.
+    if (!decidedByUser.has(id)) decidedByUser.set(id, new Map(matchStore.matchedIds(id).map((m) => [m, 'like' as const])));
     return decidedByUser.get(id)!;
   };
   const blocked = () => {
@@ -201,7 +206,7 @@ export function createMockApi({
         }
         decided().set(targetId, action);
         const matched = action === 'like' && likedYou.has(targetId);
-        return { matched, matchId: matched ? `match-${targetId}` : null };
+        return { matched, matchId: matched ? matchStore.create(id, targetId) : null };
       },
       async received() {
         await wait();
@@ -216,6 +221,28 @@ export function createMockApi({
         const profile = requireKnown(targetId);
         decided().delete(targetId);
         return { profile };
+      },
+    },
+    matches: {
+      async list(cursor) {
+        await wait();
+        profileStore.requireProfile(userId());
+        return matchStore.list(userId(), cursor, (other) => blocked().has(other));
+      },
+      async get(matchId) {
+        await wait();
+        profileStore.requireProfile(userId());
+        return matchStore.get(userId(), matchId, (other) => blocked().has(other));
+      },
+      async answer(matchId, answer) {
+        await wait();
+        profileStore.requireProfile(userId());
+        return matchStore.answer(userId(), matchId, answer, (other) => blocked().has(other));
+      },
+      async unmatch(matchId) {
+        await wait();
+        profileStore.requireProfile(userId());
+        matchStore.unmatch(userId(), matchId);
       },
     },
     subscriptions: {
@@ -244,11 +271,16 @@ export function createMockApi({
         await wait();
         requireKnown(targetId);
         reports.push({ targetId, reason });
+        // As on the server, a report also blocks, which ends any match.
+        blocked().add(targetId);
+        matchStore.endWith(userId(), targetId);
+        membership.clearLastPass(userId(), targetId);
       },
       async block(targetId) {
         await wait();
         requireKnown(targetId);
         blocked().add(targetId);
+        matchStore.endWith(userId(), targetId);
         membership.clearLastPass(userId(), targetId);
       },
     },

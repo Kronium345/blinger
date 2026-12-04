@@ -37,6 +37,13 @@ export function PrivacyScreen() {
           ],
         },
         {
+          title: 'Matches and Break the Ice',
+          paragraphs: [
+            'When you match, the other member sees the same profile everyone in Discover sees, nothing more. Your Break the Ice answer is shown to them only once you have both answered.',
+            'If either of you unmatches or blocks, the match ends for both of you and both answers are deleted. If you report someone, their answer is kept with the report for review, but only if you had already seen it.',
+          ],
+        },
+        {
           title: 'How you identify (optional)',
           paragraphs: [
             'You can choose to tell us whether you identify as Black, a redhead, or both. It’s optional and saved only with your explicit consent.',

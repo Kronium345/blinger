@@ -154,6 +154,37 @@ export type DecisionResult = {
   matchId: string | null;
 };
 
+/** Break the Ice status in the matches list, from the viewer's side. */
+export type IcebreakerStatus = 'your_turn' | 'waiting' | 'revealed';
+
+/** GET /matches item: an active match. Nothing beyond the normal profile view is revealed by matching. */
+export type MatchSummary = {
+  matchId: string;
+  matchedAt: string;
+  profile: DiscoveryProfile;
+  icebreaker: { status: IcebreakerStatus };
+};
+
+/** Break the Ice for one match. `theirAnswer` is non-null only once both members have answered. */
+export type Icebreaker = {
+  promptId: string;
+  question: string;
+  myAnswer: string | null;
+  theyAnswered: boolean;
+  theirAnswer: string | null;
+};
+
+/** GET /matches/:matchId */
+export type MatchDetail = {
+  matchId: string;
+  matchedAt: string;
+  profile: DiscoveryProfile;
+  icebreaker: Icebreaker;
+};
+
+/** Longest Break the Ice answer (server-enforced, after trimming). */
+export const ICEBREAKER_ANSWER_MAX = 300;
+
 export type ReportReason =
   | 'fake-profile'
   | 'harassment'

@@ -8,6 +8,9 @@ import {
   type CoachSuggestion,
   type DecisionResult,
   type DiscoveryProfile,
+  type Icebreaker,
+  type MatchDetail,
+  type MatchSummary,
   type ConsentRecord,
   type MyProfile,
   type ProfileOptions,
@@ -197,6 +200,15 @@ export function createHttpApi({ baseUrl, session, currentProvider = () => 'googl
       decide: (targetId, action) => request<DecisionResult>('POST', '/likes', { body: { targetId, action }, idempotent: true }),
       received: () => request<ReceivedLikes>('GET', '/likes/received'),
       undo: () => request<{ profile: DiscoveryProfile }>('POST', '/likes/undo', { idempotent: true }),
+    },
+    matches: {
+      list: (cursor) => request<Page<MatchSummary>>('GET', `/matches${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`),
+      get: (matchId) => request<MatchDetail>('GET', `/matches/${encodeURIComponent(matchId)}`),
+      answer: (matchId, answer) =>
+        request<Icebreaker>('PUT', `/matches/${encodeURIComponent(matchId)}/icebreaker`, { body: { answer }, idempotent: true }),
+      unmatch: async (matchId) => {
+        await request<void>('POST', `/matches/${encodeURIComponent(matchId)}/unmatch`, { idempotent: true });
+      },
     },
     subscriptions: {
       get: () => request<Subscription>('GET', '/subscriptions/me'),
