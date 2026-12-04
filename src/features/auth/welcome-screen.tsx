@@ -6,7 +6,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { dataSource } from '@/api';
-import { Wordmark } from '@/components/brand/wordmark';
+import { BlingerBrandHeader } from '@/components/brand/blinger-brand-header';
 import { Button } from '@/components/ui/button';
 import { AppText } from '@/components/ui/text';
 import { showBanner } from '@/lib/notifications/banner';
@@ -50,7 +50,7 @@ export function WelcomeScreen() {
     <View style={styles.root}>
       <ScrollView contentContainerStyle={styles.scroll} bounces={false}>
         <SafeAreaView edges={['top']} style={styles.hero}>
-          <Wordmark color="textInverse" size="lg" />
+          <BlingerBrandHeader tone="dark" size="lg" />
           <AppText variant="title" color="textInverse" style={styles.tagline}>
             Different roots.{'\n'}Real connections.
           </AppText>
@@ -93,7 +93,7 @@ export function WelcomeScreen() {
                 variant="outline"
                 loading={google.isSigningIn}
                 onPress={() => run(google.signIn)}
-                leading={<Image source={require('@/assets/brand/google-g.svg')} style={styles.googleG} accessible={false} />}
+                leading={<Image source={require('@/assets/branding/google-g.svg')} style={styles.googleG} accessible={false} />}
               />
             ) : null}
             <Button

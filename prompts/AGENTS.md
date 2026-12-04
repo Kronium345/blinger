@@ -19,3 +19,4 @@ Each file here is a self-contained plan for one feature, written before any app 
 | # | Plan | Status |
 |---|------|--------|
 | 01 | [Phase 1: foundation, design system, welcome and discovery](01-phase-1-foundation.md) | done |
+| 02 | [App icon, splash screen and brand components](02-branding-icon-splash.md) | done |

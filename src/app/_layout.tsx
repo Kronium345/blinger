@@ -3,17 +3,34 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useDeviceContext } from 'twrnc';
 
+import { BrandedLoadingScreen } from '@/components/brand/branded-loading-screen';
 import { DynamicNotificationsHost } from '@/components/dynamic-notifications-host';
 import { SessionProvider, useSession } from '@/features/auth/session-provider';
 import { queryClient } from '@/lib/query-client';
 import { colors, tw } from '@/theme';
 
-SplashScreen.preventAutoHideAsync();
+// Keep the native splash (centred logo on espresso) up until the first real screen has laid out.
+// Called at module scope so it runs before React renders anything.
+SplashScreen.preventAutoHideAsync().catch(() => {
+  // Already hidden (e.g. after a fast refresh): nothing to keep up.
+});
+SplashScreen.setOptions({ fade: true, duration: 250 });
+
+/** Hide at most once, and never let a failure here block the app. */
+let splashHidden = false;
+function hideSplash() {
+  if (splashHidden) return;
+  splashHidden = true;
+  SplashScreen.hideAsync().catch(() => {});
+}
+
+/** Last resort: if anything above stalls, the splash still goes away. Session restore has its own 4 s limit. */
+const SPLASH_FAILSAFE_MS = 8000;
 
 export default function RootLayout() {
   // Lets twrnc react to window size, font scale and platform changes.
@@ -24,7 +41,6 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <SessionProvider>
             <DynamicNotificationsHost>
-              <StatusBar style="dark" />
               <RootStack />
             </DynamicNotificationsHost>
           </SessionProvider>
@@ -39,30 +55,48 @@ function RootStack() {
   const signedIn = status === 'signed-in';
 
   useEffect(() => {
-    if (status !== 'loading') SplashScreen.hideAsync();
-  }, [status]);
+    const timer = setTimeout(hideSplash, SPLASH_FAILSAFE_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
-  // Keep the splash up until the stored session has been read, so the wrong screen never flashes.
-  if (status === 'loading') return null;
+  // While the stored session is read, show the same espresso + logo as the native splash, so even
+  // an early hide shows no white flash and the wrong screen never appears.
+  if (status === 'loading') {
+    return (
+      <>
+        <StatusBar style="light" />
+        <BrandedLoadingScreen />
+      </>
+    );
+  }
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-      <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="welcome" />
-      </Stack.Protected>
-      <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen
-          name="safety/[profileId]"
-          options={{
-            presentation: 'formSheet',
-            sheetAllowedDetents: [0.75, 1],
-            sheetGrabberVisible: true,
-            contentStyle: { backgroundColor: colors.background },
-          }}
-        />
-      </Stack.Protected>
-    </Stack>
+    // The native splash fades out only once the first screen has laid out.
+    <View style={styles.root} onLayout={hideSplash}>
+      <StatusBar style="dark" />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      >
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="welcome" />
+        </Stack.Protected>
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="safety/[profileId]"
+            options={{
+              presentation: 'formSheet',
+              sheetAllowedDetents: [0.75, 1],
+              sheetGrabberVisible: true,
+              contentStyle: { backgroundColor: colors.background },
+            }}
+          />
+        </Stack.Protected>
+      </Stack>
+    </View>
   );
 }
 

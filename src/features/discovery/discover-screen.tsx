@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import type { DiscoveryProfile } from '@/api';
-import { Wordmark } from '@/components/brand/wordmark';
+import { BlingerBrandHeader } from '@/components/brand/blinger-brand-header';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
@@ -64,7 +64,7 @@ export function DiscoverScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <Wordmark />
+        <BlingerBrandHeader />
       </View>
       {content}
     </Screen>

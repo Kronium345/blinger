@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 8 392 120" width="784" height="240">
+  <title>Blinger</title>
+  <g fill="none" stroke="#291A23" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M10 20 V100"/>
+    <path d="M10 75 A25 25 0 1 0 60 75 A25 25 0 1 0 10 75"/>
+    <path d="M84 20 V100"/>
+    <path d="M108 52 V100"/>
+    <path d="M132 52 V100"/>
+    <path d="M132 100 V76 A25 25 0 0 1 182 76 V100"/>
+    <path d="M206 75 A25 25 0 1 0 256 75 A25 25 0 1 0 206 75"/>
+    <path d="M256 52 V104 A24 20 0 0 1 212 116"/>
+    <path d="M282 75 H332"/>
+    <path d="M332 75 A25 25 0 1 0 327.5 89.3"/>
+    <path d="M356 52 V100"/>
+    <path d="M356 80 A28 28 0 0 1 384 52"/>
+  </g>
+  <circle cx="108" cy="28" r="8" fill="#291A23"/>
+</svg>

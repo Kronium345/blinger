@@ -24,12 +24,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    loadSession().then((stored) => {
-      if (cancelled) return;
-      setAccessToken(stored?.accessToken ?? null);
-      setSession(stored);
-      setStatus(stored ? 'signed-in' : 'signed-out');
-    });
+    loadSession()
+      .catch(() => null)
+      .then((stored) => {
+        if (cancelled) return;
+        setAccessToken(stored?.accessToken ?? null);
+        setSession(stored);
+        setStatus(stored ? 'signed-in' : 'signed-out');
+      });
     return () => {
       cancelled = true;
     };
@@ -55,7 +57,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [queryClient, session?.isDemo]);
 
   const value = useMemo<SessionContextValue>(
-    () => ({ status, session, api: session?.isDemo ? demoApi : api, signIn, signOut }),
+    () => ({
+      status,
+      session,
+      api: session?.isDemo ? demoApi : api,
+      signIn,
+      signOut,
+    }),
     [status, session, signIn, signOut],
   );
 

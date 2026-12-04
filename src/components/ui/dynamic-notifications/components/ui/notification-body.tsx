@@ -2,7 +2,7 @@ import { Image } from "expo-image";
 import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { BrandMark } from "@/components/brand/brand-mark";
+import { BlingerLogo } from "@/components/brand/blinger-logo";
 import { AppText } from "@/components/ui/text";
 import { colors, iconSize, radius, spacing } from "@/theme";
 
@@ -22,7 +22,7 @@ const NotificationBody: React.FC<INotificationBody> = memo<INotificationBody>(({
         <Image source={{ uri: notification.avatar }} style={styles.avatar} contentFit="cover" transition={180} cachePolicy="memory-disk" />
       ) : (
         <View style={[styles.avatar, styles.markAvatar]}>
-          <BrandMark size={28} heartColor={colors.onPrimary} sparkColor={colors.surfaceMuted} />
+          <BlingerLogo size={30} />
         </View>
       )}
 
@@ -46,7 +46,7 @@ NotificationBody.displayName = "DynamicNotifications.Body";
 
 const styles = StyleSheet.create({
   row: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.md, paddingLeft: spacing.md, paddingRight: spacing.xl },
-  avatar: { width: 48, height: 48, borderRadius: radius.pill, backgroundColor: colors.primary },
+  avatar: { width: 48, height: 48, borderRadius: radius.pill, backgroundColor: colors.surfaceInverse },
   markAvatar: { alignItems: "center", justifyContent: "center" },
   text: { flex: 1 },
 });

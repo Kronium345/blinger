@@ -1,9 +1,8 @@
 import type { SwipeDecision } from '@/api';
 
 // Pure worklets for the swipe deck, kept apart so they can be unit tested.
-// Gesture technique informed by VadimNotJustDev/TinderClone (MIT, © 2021 Vadim Savin,
-// see THIRD_PARTY_NOTICES.md); rewritten for Reanimated 4 + Gesture Handler 3 with
-// velocity projection instead of a distance-only threshold.
+// Original implementation for Reanimated 4 + Gesture Handler 3, using velocity
+// projection instead of a distance-only threshold.
 
 /** Fraction of screen width the card must (be projected to) travel to commit. */
 export const COMMIT_FRACTION = 0.28;

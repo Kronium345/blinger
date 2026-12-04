@@ -35,7 +35,7 @@ src/theme/          Copper & Cream tokens + twrnc `tw`
 src/components/     ui primitives, brand, Dynamic Island banner
 src/lib/            query client, notifications
 prompts/            feature plans (see prompts/AGENTS.md)
-scripts/            brand asset generator
+scripts/            brand asset generators (npm run generate:icons)
 ```
 
 ## Agent tooling
@@ -43,7 +43,13 @@ scripts/            brand asset generator
 - `AGENTS.md`: product rules, decisions and workflow for coding agents.
 - Argent MCP (`.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`) drives simulators/emulators; skills in `.claude/skills` and `.agents/skills`.
 
-## Licences
+## Branding
 
-See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`assets/ATTRIBUTIONS.md`](assets/ATTRIBUTIONS.md).
-The `LICENSE` file is the Expo template's MIT licence, kept as required; Blinger's own licence is still to be chosen.
+The heart-and-sparkle logo and wordmark live as geometry in `src/components/brand/brand-geometry.ts`; the app's
+`BlingerLogo` / `BlingerWordmark` components and `npm run generate:icons` (SVG masters in `assets/branding/`, icon,
+splash, Android adaptive icons, favicon) both draw from it. Icon and splash changes need a new native build: Expo Go
+always shows its own.
+
+## Assets
+
+Bundled assets and their sources are listed in [`assets/ATTRIBUTIONS.md`](assets/ATTRIBUTIONS.md).

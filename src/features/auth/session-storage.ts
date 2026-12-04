@@ -16,8 +16,23 @@ function isSession(value: unknown): value is AuthSession {
   return !!v && typeof v.accessToken === 'string' && typeof v.refreshToken === 'string' && typeof v.userId === 'string';
 }
 
-export async function loadSession(): Promise<AuthSession | null> {
+/** Session restore never holds the splash longer than this; on timeout the member starts signed out. */
+export const LOAD_SESSION_TIMEOUT_MS = 4000;
+
+export async function loadSession(timeoutMs = LOAD_SESSION_TIMEOUT_MS): Promise<AuthSession | null> {
   if (!secureStoreAvailable) return memory;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), timeoutMs);
+  });
+  try {
+    return await Promise.race([readStoredSession(), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function readStoredSession(): Promise<AuthSession | null> {
   try {
     const raw = await SecureStore.getItemAsync(KEY);
     if (!raw) return null;

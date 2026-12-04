@@ -60,7 +60,8 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "doctor": "expo-doctor",
-    "generate:icons": "node scripts/generate-brand-assets.mjs"
+    "generate:icons": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-brand-assets.mjs && npm run generate:android-icon",
+    "generate:android-icon": "node scripts/generate-android-adaptive-foreground.mjs"
   },
   "private": true,
   "jest": {

@@ -5,11 +5,15 @@ Every bundled image, icon, font or illustration is listed here with its source, 
 
 | Asset | Source | Licence / rights | Model release | Approved use | Added |
 |---|---|---|---|---|---|
-| `brand/blinger-mark.svg` | Original, drawn for Blinger (`scripts/generate-brand-assets.mjs`) | Owned by the project | n/a | Brand mark everywhere | 2026-12-04 |
-| `images/icon.png`, `images/favicon.png` | Generated from the Blinger mark | Owned by the project | n/a | App icon, web favicon | 2026-12-04 |
-| `images/android-icon-foreground.png`, `images/android-icon-monochrome.png` | Generated from the Blinger mark | Owned by the project | n/a | Android adaptive / themed icon | 2026-12-04 |
-| `images/splash-icon.png` | Generated from the Blinger mark | Owned by the project | n/a | Splash screen | 2026-12-04 |
-| `brand/google-g.svg` | Google sign-in branding (copied from havenly) | Google trademark | n/a | "Continue with Google" button only | 2026-12-04 |
+| `branding/blinger-logo.svg` | Original heart-and-sparkle logo, drawn for Blinger (`src/components/brand/brand-geometry.ts`) | Owned by the project | n/a | Editable logo master | 2026-12-04 |
+| `branding/blinger-wordmark.svg` | Original geometric "blinger" wordmark, drawn for Blinger | Owned by the project | n/a | Editable wordmark master | 2026-12-04 |
+| `branding/blinger-logo-mark.png`, `branding/blinger-logo-mono.png` | Rendered from the logo | Owned by the project | n/a | Sources for the Android icon script | 2026-12-04 |
+| `images/icon.png`, `images/favicon.png` | Rendered from the logo on espresso | Owned by the project | n/a | App icon, web favicon | 2026-12-04 |
+| `images/android-icon-foreground.png`, `images/android-icon-monochrome.png` | Rendered from the logo (`scripts/generate-android-adaptive-foreground.mjs`) | Owned by the project | n/a | Android adaptive / themed icon | 2026-12-04 |
+| `images/splash-icon.png` | Rendered from the logo | Owned by the project | n/a | Native splash screen | 2026-12-04 |
+| `branding/google-g.svg` | Google sign-in branding (copied from havenly) | Google trademark | n/a | "Continue with Google" button only | 2026-12-04 |
+
+Regenerate every logo file with `npm run generate:icons` after changing `brand-geometry.ts` or the palette.
 
 ## Fixture artwork
 
