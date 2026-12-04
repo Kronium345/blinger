@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -30,6 +30,12 @@ function hideSplash() {
   SplashScreen.hideAsync().catch(() => {});
 }
 
+/**
+ * Public pages the stores link to. They don't depend on the session, so they render straight
+ * away, and the static web export writes their full text into the HTML (not a loading screen).
+ */
+const PUBLIC_PATHS = new Set(['/support', '/privacy', '/delete-account']);
+
 /** Last resort: if anything above stalls, the splash still goes away. Session restore has its own 4 s limit. */
 const SPLASH_FAILSAFE_MS = 8000;
 
@@ -56,6 +62,7 @@ export default function RootLayout() {
 function RootStack() {
   const { status } = useSession();
   const signedIn = status === 'signed-in';
+  const isPublicPage = PUBLIC_PATHS.has(usePathname());
 
   useEffect(() => {
     const timer = setTimeout(hideSplash, SPLASH_FAILSAFE_MS);
@@ -64,7 +71,7 @@ function RootStack() {
 
   // While the stored session is read, show the same espresso + logo as the native splash, so even
   // an early hide shows no white flash and the wrong screen never appears.
-  if (status === 'loading') {
+  if (status === 'loading' && !isPublicPage) {
     return (
       <>
         <StatusBar style="light" />
