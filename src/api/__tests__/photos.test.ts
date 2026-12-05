@@ -28,7 +28,7 @@ describe('mock photos', () => {
     for (let i = 0; i < PHOTO_LIMIT; i++) await api.me.photos.upload(file(i));
     expect(await code(api.me.photos.upload(file(9)))).toBe('409 PHOTO_LIMIT');
     const photos = await api.me.photos.list();
-    expect(photos[0]).toMatchObject({ url: file(0).uri, alt: `Photo 1 of ${DEMO_ME.displayName}`, status: 'visible' });
+    expect(photos[0]).toMatchObject({ url: file(0).uri, alt: `Photo 1 of ${DEMO_ME.displayName}`, status: 'visible', faceCheck: 'solo' });
 
     const ids = photos.map((p) => p.id).reverse();
     expect((await api.me.photos.reorder(ids)).map((p) => p.id)).toEqual(ids);
@@ -81,6 +81,7 @@ describe('HTTP photos', () => {
             thumbUrl: '/api/v1/photos/p1/thumb?s',
             alt: 'Photo 1',
             status: 'visible',
+            faceCheck: 'solo',
             width: 1,
             height: 1,
           },

@@ -3,12 +3,13 @@ import { ArrowLeft, ArrowRight, Camera, ImagePlus, Trash2 } from 'lucide-react-n
 import { useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 
-import { PHOTO_LIMIT } from '@/api';
+import { PHOTO_LIMIT, canBeMainPhoto } from '@/api';
 import { Button } from '@/components/ui/button';
 import { AppText } from '@/components/ui/text';
 import { colors, radius, spacing } from '@/theme';
 
 import { PhotoGrid } from './photo-grid';
+import { canMovePhoto, photosHiddenFromOthers } from './photo-order';
 import { usePhotoActions } from './use-photo-actions';
 
 /** Shown above the upload buttons, as plain text (AGENTS.md › Photos). */
@@ -47,8 +48,16 @@ export function PhotoManager() {
         </AppText>
       </View>
       <AppText variant="caption" color="textMuted">
-        Optional. Your first photo leads your profile; without photos, your profile shows abstract art.
+        Optional. Your first photo leads your profile and must show just you, face visible. The others can be anything; without
+        photos, your profile shows abstract art.
       </AppText>
+      {photosHiddenFromOthers(actions.photos) ? (
+        <View style={styles.note}>
+          <AppText variant="caption">
+            Others can’t see your photos right now. Add a photo of just you, or move one first, so they show on your profile.
+          </AppText>
+        </View>
+      ) : null}
 
       {actions.loading ? (
         <ActivityIndicator color={colors.primary} accessibilityLabel="Loading your photos" />
@@ -89,6 +98,11 @@ export function PhotoManager() {
         ) : (
           <View style={styles.panel}>
             <AppText variant="label">Photo {selectedIndex + 1} selected</AppText>
+            {!canBeMainPhoto(selected) ? (
+              <AppText variant="caption" color="textMuted">
+                This photo doesn’t show just one face, so it can’t be your main photo. It can go anywhere else.
+              </AppText>
+            ) : null}
             <View style={styles.row}>
               <Button
                 label="Earlier"
@@ -96,7 +110,7 @@ export function PhotoManager() {
                 variant="outline"
                 size="md"
                 icon={ArrowLeft}
-                disabled={selectedIndex === 0 || actions.busy}
+                disabled={!canMovePhoto(actions.photos, selected.id, -1) || actions.busy}
                 onPress={() => actions.move(selected.id, -1)}
                 style={styles.flex}
               />
@@ -106,7 +120,7 @@ export function PhotoManager() {
                 variant="outline"
                 size="md"
                 icon={ArrowRight}
-                disabled={selectedIndex === actions.photos.length - 1 || actions.busy}
+                disabled={!canMovePhoto(actions.photos, selected.id, 1) || actions.busy}
                 onPress={() => actions.move(selected.id, 1)}
                 style={styles.flex}
               />

@@ -2,12 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
-import { PHOTO_LIMIT, type MyPhoto } from '@/api';
+import { PHOTO_LIMIT, mainPhotoFaceFound, type MyPhoto } from '@/api';
 import { useSession } from '@/features/auth/session-provider';
+import { showToast } from '@/lib/toast/toast';
 
 import { photoErrorMessage } from './photo-errors';
 import { myPhotosKey } from './photo-keys';
-import { moveId } from './photo-order';
+import { canMovePhoto, moveId } from './photo-order';
 import { preparePhoto } from './prepare-photo';
 
 /**
@@ -23,7 +24,8 @@ export function usePhotoActions() {
   const fail = (e: unknown) => {
     const message = photoErrorMessage(e);
     setError(message);
-    AccessibilityInfo.announceForAccessibility(message);
+    // The toast also announces it to screen readers; the message stays inline under the grid.
+    showToast({ type: 'error', title: mainPhotoFaceFound(e) ? 'Can’t be your main photo' : 'Photo not saved', message });
   };
   const settled = async () => {
     await queryClient.invalidateQueries({ queryKey: myPhotosKey });
@@ -103,6 +105,11 @@ export function usePhotoActions() {
 
   function move(photoId: string, step: -1 | 1) {
     const ids = list.map((p) => p.id);
+    // Photo 1 must show just you: the buttons are disabled for such moves, this guards screen-reader actions.
+    if (!canMovePhoto(list, photoId, step)) {
+      AccessibilityInfo.announceForAccessibility('Can’t move there. Your main photo needs to show just you.');
+      return;
+    }
     const next = moveId(ids, photoId, step);
     if (next !== ids) {
       reorder.mutate(next);

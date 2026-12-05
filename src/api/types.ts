@@ -68,15 +68,32 @@ export type PhotoRef = {
   alt: string;
 };
 
+/**
+ * Faces api-blinger counted at upload, for the main photo rule only: `solo` (or `unchecked`, from
+ * before the check) can be photo 1; `none` and `multiple` only photos 2–6. Owner-only.
+ */
+export type FaceCheck = 'solo' | 'none' | 'multiple' | 'unchecked';
+
 /** The owner's own view of a photo (GET /profiles/me/photos). */
 export type MyPhoto = PhotoRef & {
   /** `pending` is only visible to you (for when review exists). */
   status: 'visible' | 'pending';
+  faceCheck: FaceCheck;
   width: number;
   height: number;
 };
 
 export const PHOTO_LIMIT = 6;
+
+/** Whether a photo may be photo 1 (the server's rule; it checks again). */
+export const canBeMainPhoto = (photo: Pick<MyPhoto, 'faceCheck'>) => photo.faceCheck === 'solo' || photo.faceCheck === 'unchecked';
+
+/** What a 422 MAIN_PHOTO_FACE found, or null for any other error. */
+export function mainPhotoFaceFound(error: unknown): 'none' | 'multiple' | null {
+  if (!(error instanceof ApiError) || error.code !== 'MAIN_PHOTO_FACE') return null;
+  const found = (error.details as { found?: unknown } | undefined)?.found;
+  return found === 'multiple' ? 'multiple' : 'none';
+}
 
 /** A local image file ready to upload (already JPEG and resized on the device). */
 export type PhotoFile = { uri: string; name: string; type: 'image/jpeg' };

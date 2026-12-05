@@ -3,11 +3,12 @@ import { Image } from 'expo-image';
 import { Plus } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { PHOTO_LIMIT, type MyPhoto } from '@/api';
+import { PHOTO_LIMIT, canBeMainPhoto, type MyPhoto } from '@/api';
 import { AppText } from '@/components/ui/text';
 import { colors, iconSize, radius, spacing } from '@/theme';
 
 import { myPhotosKey } from './photo-keys';
+import { canMovePhoto } from './photo-order';
 
 type PhotoGridProps = {
   photos: MyPhoto[];
@@ -24,7 +25,8 @@ const COLUMNS = 3;
 /**
  * Six square slots. Tapping a photo selects it (the actions appear below the grid); screen readers
  * get Move earlier, Move later and Delete as actions on each photo. Empty slots add a photo.
- * No animations, so nothing moves on its own.
+ * Photos that don't show just one face are labelled "Can't be main" (text, not colour) and can't be
+ * moved into slot 1. No animations, so nothing moves on its own.
  */
 export function PhotoGrid({ photos, selectedId, onSelect, onAdd, onMove, onDelete, disabled }: PhotoGridProps) {
   const queryClient = useQueryClient();
@@ -57,10 +59,12 @@ export function PhotoGrid({ photos, selectedId, onSelect, onAdd, onMove, onDelet
         const selected = photo.id === selectedId;
         const position = index + 1;
         const actions = [
-          ...(index > 0 ? [{ name: 'earlier', label: 'Move earlier' }] : []),
-          ...(index < photos.length - 1 ? [{ name: 'later', label: 'Move later' }] : []),
+          ...(canMovePhoto(photos, photo.id, -1) ? [{ name: 'earlier', label: 'Move earlier' }] : []),
+          ...(canMovePhoto(photos, photo.id, 1) ? [{ name: 'later', label: 'Move later' }] : []),
           { name: 'delete', label: 'Delete' },
         ];
+        const notMain = !canBeMainPhoto(photo);
+        const badge = photo.status === 'pending' ? 'In review' : position === 1 ? 'Main' : notMain ? 'Can’t be main' : null;
         return (
           <View key={photo.id} style={styles.cell}>
             <Pressable
@@ -68,8 +72,8 @@ export function PhotoGrid({ photos, selectedId, onSelect, onAdd, onMove, onDelet
               disabled={disabled}
               accessibilityRole="button"
               accessibilityLabel={`Photo ${position} of ${photos.length}${position === 1 ? ', shown first on your profile' : ''}${
-                photo.status === 'pending' ? ', waiting for review' : ''
-              }. Actions available`}
+                notMain ? ', can’t be your main photo because it doesn’t show just one face' : ''
+              }${photo.status === 'pending' ? ', waiting for review' : ''}. Actions available`}
               accessibilityState={{ selected, disabled: !!disabled }}
               accessibilityActions={actions}
               onAccessibilityAction={({ nativeEvent }) => {
@@ -88,10 +92,10 @@ export function PhotoGrid({ photos, selectedId, onSelect, onAdd, onMove, onDelet
                 // A signed URL expired: fetch fresh ones.
                 onError={() => void queryClient.invalidateQueries({ queryKey: myPhotosKey })}
               />
-              {position === 1 || photo.status === 'pending' ? (
+              {badge ? (
                 <View style={styles.badge}>
-                  <AppText variant="caption" color="textInverse">
-                    {photo.status === 'pending' ? 'In review' : 'Main'}
+                  <AppText variant="caption" color="textInverse" numberOfLines={1}>
+                    {badge}
                   </AppText>
                 </View>
               ) : null}
@@ -123,6 +127,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: spacing.xs,
     bottom: spacing.xs,
+    maxWidth: '85%',
     paddingHorizontal: spacing.xs,
     borderRadius: radius.sm,
     backgroundColor: colors.surfaceInverse,

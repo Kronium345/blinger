@@ -1,9 +1,10 @@
-import { ApiError, PHOTO_LIMIT, type MyPhoto, type PhotoFile } from '../types';
+import { ApiError, PHOTO_LIMIT, canBeMainPhoto, type MyPhoto, type PhotoFile } from '../types';
 
 /**
  * Mock photos: only the member's own uploads, kept in memory as the local file URI the picker or
  * camera already wrote (nothing is copied). Same limit, retry and error rules as api-blinger.
- * Fixture members have no photos and keep their abstract art.
+ * The mock can't run the face model, so every upload counts as one clear face (`solo`); the main
+ * photo rules still apply to photos given another `faceCheck` (tests). Fixture members keep their art.
  */
 export function createPhotoStore() {
   const byUser = new Map<string, MyPhoto[]>();
@@ -23,6 +24,7 @@ export function createPhotoStore() {
         thumbUrl: file.uri,
         alt: '',
         status: 'visible',
+        faceCheck: 'solo',
         width: 1600,
         height: 1600,
       };
@@ -36,6 +38,12 @@ export function createPhotoStore() {
       if (photoIds.length !== photos.length || new Set(photoIds).size !== photoIds.length || !photoIds.every((id) => byId.has(id))) {
         throw new ApiError('Send every one of your photo ids, once each.', 400, 'VALIDATION_ERROR');
       }
+      const first = byId.get(photoIds[0]!)!;
+      if (first.id !== photos[0]?.id && !canBeMainPhoto(first)) {
+        throw new ApiError('Your main photo needs to show just you.', 422, 'MAIN_PHOTO_FACE', {
+          found: first.faceCheck === 'multiple' ? 'multiple' : 'none',
+        });
+      }
       const next = relabel(
         photoIds.map((id) => byId.get(id)!),
         name,
@@ -46,13 +54,13 @@ export function createPhotoStore() {
     remove(userId: string, name: string, photoId: string) {
       const photos = list(userId);
       if (!photos.some((p) => p.id === photoId)) throw new ApiError('This photo was not found.', 404, 'NOT_FOUND');
-      byUser.set(
-        userId,
-        relabel(
-          photos.filter((p) => p.id !== photoId),
-          name,
-        ),
-      );
+      let rest = photos.filter((p) => p.id !== photoId);
+      // Main photo gone: the first solo photo moves up, as on the server.
+      if (rest[0] && !canBeMainPhoto(rest[0])) {
+        const next = rest.find((p) => p.faceCheck === 'solo');
+        if (next) rest = [next, ...rest.filter((p) => p !== next)];
+      }
+      byUser.set(userId, relabel(rest, name));
     },
     forget(userId: string) {
       byUser.delete(userId);

@@ -1,7 +1,7 @@
 import { ApiError } from '@/api';
 
 import { photoErrorMessage } from '../photo-errors';
-import { moveId } from '../photo-order';
+import { canMovePhoto, moveId, photosHiddenFromOthers } from '../photo-order';
 import { takePhotoStep, queuePhotoStep } from '../photo-step';
 import { fitWithin } from '../prepare-photo';
 
@@ -18,6 +18,9 @@ describe('photo helpers', () => {
     expect(photoErrorMessage(new ApiError('x', 409, 'PHOTO_LIMIT'))).toMatch(/up to 6 photos/);
     expect(photoErrorMessage(new ApiError('x', 400, 'IMAGE_TOO_SMALL'))).toMatch(/400 pixels/);
     expect(photoErrorMessage(new Error('boom'))).toMatch(/try again/);
+    expect(photoErrorMessage(new ApiError('x', 422, 'MAIN_PHOTO_FACE', { found: 'none' }))).toMatch(/couldn’t find a clear face/);
+    expect(photoErrorMessage(new ApiError('x', 422, 'MAIN_PHOTO_FACE', { found: 'multiple' }))).toMatch(/just you/);
+    expect(photoErrorMessage(new ApiError('x', 503, 'FACE_CHECK_UNAVAILABLE'))).toMatch(/Try again in a moment/);
   });
 
   it('offers the photos step once after onboarding', () => {
@@ -35,5 +38,26 @@ describe('moveId', () => {
     const ids = ['a', 'b'];
     expect(moveId(ids, 'a', -1)).toBe(ids);
     expect(moveId(ids, 'b', 1)).toBe(ids);
+  });
+});
+
+describe('main photo rule', () => {
+  const photos = [
+    { id: 'a', faceCheck: 'solo' as const },
+    { id: 'b', faceCheck: 'multiple' as const },
+    { id: 'c', faceCheck: 'unchecked' as const },
+  ];
+  it('never moves a photo without just one face into slot 1', () => {
+    expect(canMovePhoto(photos, 'b', -1)).toBe(false); // into slot 1
+    expect(canMovePhoto(photos, 'a', 1)).toBe(false); // would put b first
+    expect(canMovePhoto(photos, 'b', 1)).toBe(true); // slots 2–6 take anything
+    expect(canMovePhoto(photos, 'c', -1)).toBe(true);
+    expect(canMovePhoto(photos, 'a', -1)).toBe(false); // already first
+  });
+
+  it('knows when others see no photos', () => {
+    expect(photosHiddenFromOthers(photos)).toBe(false);
+    expect(photosHiddenFromOthers([{ faceCheck: 'none' }])).toBe(true);
+    expect(photosHiddenFromOthers([])).toBe(false);
   });
 });

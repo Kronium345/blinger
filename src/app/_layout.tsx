@@ -2,7 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -58,55 +58,57 @@ export default function RootLayout() {
             </MembershipProvider>
           </SessionProvider>
         </QueryClientProvider>
+        <ToastHost />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }
 
+/**
+ * Form results (sign-in, sign-up, password). Outside the screens and their loading states, so a toast
+ * shown just before the session changes is not lost, and it sits above every screen.
+ */
+function ToastHost() {
+  const insets = useSafeAreaInsets();
+  return <Toast config={toastConfig} topOffset={insets.top + spacing.sm} />;
+}
+
 function RootStack() {
   const { status } = useSession();
   const { onboarding, retry } = useOnboardingStatus();
-  const insets = useSafeAreaInsets();
   const signedIn = status === 'signed-in';
   const isPublicPage = PUBLIC_PATHS.has(usePathname());
+  // The Stack is always mounted and the loading and error screens cover it. Unmounting the navigator
+  // (to show them instead) and remounting it later leaves it with stale state, and Expo Router 58 then
+  // repeats ROUTE_NAMES_CHANGED forever ("not handled by any navigator").
+  // At launch (stored session read, then the profile) the cover shows the same espresso + logo as the
+  // native splash, so nobody sees the wrong screen. After signing in on this run, the auth screen stays
+  // with its button spinner instead: a dark cover for a moment between two cream screens is a flash.
+  const [sawSignedOut, setSawSignedOut] = useState(false);
+  if (status === 'signed-out' && !sawSignedOut) setSawSignedOut(true);
+  const loading =
+    (status === 'loading' || (signedIn && onboarding === 'loading' && !sawSignedOut)) && !isPublicPage;
+  const profileError = signedIn && onboarding === 'error' && !isPublicPage;
+  // Keep the auth screens allowed until the profile decides where to go, so a member who just signed
+  // in stays on that screen (under the cover or the error) and the guards change once.
+  const authAllowed = !signedIn || onboarding === 'loading' || onboarding === 'error';
 
   useEffect(() => {
     const timer = setTimeout(hideSplash, SPLASH_FAILSAFE_MS);
     return () => clearTimeout(timer);
   }, []);
 
-  // While the stored session is read, show the same espresso + logo as the native splash, so even
-  // an early hide shows no white flash and the wrong screen never appears.
-  // Signed in: wait for the profile too, so nobody sees the tabs before onboarding or vice versa.
-  if ((status === 'loading' || (signedIn && onboarding === 'loading')) && !isPublicPage) {
-    return (
-      <>
-        <StatusBar style="light" />
-        <BrandedLoadingScreen />
-      </>
-    );
-  }
-
-  if (signedIn && onboarding === 'error' && !isPublicPage) {
-    return (
-      <View style={styles.root} onLayout={hideSplash}>
-        <StatusBar style="dark" />
-        <ProfileLoadError onRetry={retry} />
-      </View>
-    );
-  }
-
   return (
-    // The native splash fades out only once the first screen has laid out.
+    // The native splash fades out once the root has laid out; the loading cover mirrors it.
     <View style={styles.root} onLayout={hideSplash}>
-      <StatusBar style="dark" />
+      <StatusBar style={loading ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: colors.background },
         }}
       >
-        <Stack.Protected guard={!signedIn}>
+        <Stack.Protected guard={authAllowed}>
           <Stack.Screen name="welcome" />
           <Stack.Screen name="auth/sign-up" />
           <Stack.Screen name="auth/sign-in" />
@@ -149,8 +151,15 @@ function RootStack() {
         <Stack.Screen name="privacy" />
         <Stack.Screen name="delete-account" />
       </Stack>
-      {/* Form results (sign-in, sign-up, password). After the Stack so it sits above every screen. */}
-      <Toast config={toastConfig} topOffset={insets.top + spacing.sm} />
+      {loading ? (
+        <View style={StyleSheet.absoluteFill}>
+          <BrandedLoadingScreen />
+        </View>
+      ) : profileError ? (
+        <View style={[StyleSheet.absoluteFill, styles.root]}>
+          <ProfileLoadError onRetry={retry} />
+        </View>
+      ) : null}
     </View>
   );
 }

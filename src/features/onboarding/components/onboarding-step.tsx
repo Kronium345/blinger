@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useCanGoBack } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -39,11 +39,13 @@ export function OnboardingStep({
   secondary,
   error,
 }: OnboardingStepProps) {
+  // The hook, not router.canGoBack(), which can be stale when read during render.
+  const canGoBack = useCanGoBack();
   return (
     <Screen edges={['top', 'bottom']}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.topBar}>
-          {step > 1 && router.canGoBack() ? (
+          {step > 1 && canGoBack ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} hitSlop={8} style={styles.back}>
               <ChevronLeft size={iconSize.lg} color={colors.text} />
               <AppText variant="label">Back</AppText>

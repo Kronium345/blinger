@@ -68,6 +68,7 @@ export function PrivacyScreen() {
           title: 'Your photos',
           paragraphs: [
             'Photos are optional. When you add one, we re-save it on our server, which removes hidden details such as location and camera information, and store it privately. Other members only see it through links that stop working after about an hour, and never after you block each other.',
+            'Your first photo must show just you. To check this, our own server counts the faces in each photo you add. It only counts: it doesn’t recognise who anyone is, and nothing about a face is kept except whether the photo showed one face, none or several, which only you can see. The photo never leaves our server for this.',
             'Photos are shown to members who can see your profile. They are never used to rank or match anyone, never analysed to guess anything about you, and never used in ads, analytics or Spark Coach. Deleting a photo, or your account, removes it straight away, unless it is part of a report, when it is kept hidden for our safety team.',
           ],
         },

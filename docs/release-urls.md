@@ -120,3 +120,11 @@ The app now collects a date of birth, a coarse area and, optionally, self-identi
 - **App Store privacy / Play Data safety:** no new data types (email was declared in plan 10). Passwords are stored only as a bcrypt hash; say so if a form asks about credentials.
 - **Existing email accounts from plan 10 (staging only):** they have no password; use **Forgot password?** once to set one.
 - **No new native build** is needed for plan 11 (react-native-toast-message is JavaScript). A build made before plan 09 still needs replacing for photos.
+
+## Main photo face check (plan 12), for you to update
+
+- **Privacy policy (web) and DPIA:** add that the first photo must show one person, that Blinger's own server counts faces in each uploaded photo automatically (YuNet, an open-source detector running inside api-blinger; no third party), that only the result (one face / none / several) is stored, visible only to the member, and that no face templates are made, so this is face *detection*, not biometric identification. DPIA: automated processing of photos with no legal or similarly significant effect (a refused photo can still be used as photo 2–6); risks are false refusals and uneven accuracy across skin tones and lighting, mitigated by the evaluation in plan 12 and by allowing any photo outside slot 1. Get legal review before launch.
+- **App Store privacy / Play Data safety:** no new data types (photos were declared in plan 09). If a form asks whether photos are processed, say they are re-encoded and checked on the server for the number of faces.
+- **Render:** `FACE_CHECK=on` comes from render.yaml on a Blueprint sync; on an existing service it defaults to on anyway. The model file ships in the repository (`models/`, 232 KB) and `onnxruntime-node` installs its Linux binaries with `npm ci` (about 290 MB in node_modules on disk; memory use about 140 MB in testing). After deploying, run `npm run photos:check-faces` once from a shell with the production `MONGODB_URI` to check photos uploaded before plan 12.
+- **No new native build** is needed for plan 12 (the check runs on the server).
+

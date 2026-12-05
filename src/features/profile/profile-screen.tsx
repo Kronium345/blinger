@@ -18,6 +18,8 @@ import { notificationPermission, requestNotificationPermission, type PermissionS
 import { colors, radius, spacing } from '@/theme';
 import { useTabBarClearance } from '@/components/ui/tab-bar-clearance';
 
+import { ProfilePhotos } from './profile-photos';
+
 const PROVIDER_LABEL = { apple: 'Apple', google: 'Google', email: 'Email', demo: 'Demo' } as const;
 
 export function ProfileScreen() {
@@ -50,7 +52,10 @@ export function ProfileScreen() {
         <AppText variant="title">Profile</AppText>
 
         <View style={styles.card}>
-          <AppText variant="heading">{me.data ? `${me.data.displayName}, ${me.data.age}` : '…'}</AppText>
+          <ProfilePhotos />
+          <AppText variant="heading" style={styles.section}>
+            {me.data ? `${me.data.displayName}, ${me.data.age}` : '…'}
+          </AppText>
           {me.data ? (
             <AppText color="textMuted">
               {me.data.gender ? `${GENDER_LABELS[me.data.gender]} · ` : ''}

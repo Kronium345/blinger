@@ -1,4 +1,4 @@
-import { ApiError, PHOTO_LIMIT } from '@/api';
+import { ApiError, PHOTO_LIMIT, mainPhotoFaceFound } from '@/api';
 
 /** Plain-language message for an upload or edit that failed. */
 export function photoErrorMessage(error: unknown): string {
@@ -15,6 +15,12 @@ export function photoErrorMessage(error: unknown): string {
       return `You can have up to ${PHOTO_LIMIT} photos. Delete one to add another.`;
     case 'RATE_LIMITED':
       return 'You’ve added a lot of photos recently. Please try again later.';
+    case 'MAIN_PHOTO_FACE':
+      return mainPhotoFaceFound(error) === 'multiple'
+        ? 'Your main photo needs to show just you. You can add this one as another photo once you have a main photo.'
+        : 'We couldn’t find a clear face. Your main photo needs to show just you, face visible.';
+    case 'FACE_CHECK_UNAVAILABLE':
+      return 'We couldn’t check this photo just now. Try again in a moment.';
     case 'FEATURE_DISABLED':
       return 'Photos aren’t available right now. Please try again later.';
     default:

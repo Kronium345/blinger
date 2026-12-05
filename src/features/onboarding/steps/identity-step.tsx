@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
-import { ShieldCheck } from 'lucide-react-native';
+import { Ban, ChartPie, CircleCheck, EyeOff, RotateCcw, ShieldCheck } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { IDENTITY_LABELS, type IdentityOption } from '@/api';
@@ -8,9 +8,10 @@ import { Button } from '@/components/ui/button';
 import { CheckboxRow } from '@/components/ui/checkbox-row';
 import { AppText } from '@/components/ui/text';
 import { useSession } from '@/features/auth/session-provider';
-import { colors, iconSize, radius, spacing } from '@/theme';
+import { spacing } from '@/theme';
 
 import { OnboardingStep } from '../components/onboarding-step';
+import { PointCards, type Point } from '../components/point-cards';
 import { useOnboardingDraft } from '../onboarding-draft';
 import { useFinishOnboarding } from '../use-finish-onboarding';
 
@@ -22,6 +23,17 @@ export const SELF_ID_EXPLANATION = [
   'It helps us understand, in the future and only in totals, whether Blinger is reaching the communities it was made for.',
   'You can change it, or withdraw and delete it, any time in Profile › Privacy.',
 ];
+
+/** The same sentences as cards: titles and icons only added, so the consent text itself is unchanged. */
+const SELF_ID_POINTS: Point[] = (
+  [
+    [CircleCheck, 'Completely optional'],
+    [EyeOff, 'Never on your profile'],
+    [Ban, 'Never used to match you'],
+    [ChartPie, 'Only ever counted in totals'],
+    [RotateCcw, 'Change or delete it any time'],
+  ] as const
+).map(([icon, title], i) => ({ icon, title, body: SELF_ID_EXPLANATION[i] }));
 
 export function IdentityStep() {
   const { api } = useSession();
@@ -60,17 +72,7 @@ export function IdentityStep() {
       }
       error={error?.message}
     >
-      <View style={styles.card}>
-        <View style={styles.cardTitle}>
-          <ShieldCheck size={iconSize.md} color={colors.text} />
-          <AppText variant="heading" accessibilityRole="header">
-            Before you choose
-          </AppText>
-        </View>
-        {SELF_ID_EXPLANATION.map((line) => (
-          <AppText key={line}>• {line}</AppText>
-        ))}
-      </View>
+      <PointCards icon={ShieldCheck} title="Before you choose" subtitle="How your answer is used, and how it isn’t" points={SELF_ID_POINTS} />
       <View style={styles.options}>
         {options.map((option) => (
           <CheckboxRow
@@ -94,12 +96,5 @@ export function IdentityStep() {
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: spacing.sm,
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-  },
-  cardTitle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   options: { gap: spacing.sm },
 });
