@@ -101,7 +101,7 @@ The app now collects a date of birth, a coarse area and, optionally, self-identi
 
 - **App Store privacy (App Privacy):** add *Contact Info › Email Address*: collected, linked to the user, used for App Functionality (sign-in) only, not used for tracking. Gender and "Show me" fall under *Sensitive Info* if you treat "Show me" as orientation-revealing (recommended): collected, linked, App Functionality only.
 - **Google Play Data safety:** add *Personal info › Email address* (account management) and *Personal info › Sexual orientation / Other info* for "Show me" and gender: collected, not shared, App functionality, deletable (Delete account).
-- **Reviewer account:** set `REVIEW_EMAIL` and `REVIEW_CODE` (6 digits) on Render. App Review signs in with **Continue with email** using that address and code; no email is sent for it. Put both in App Store Connect › App Review Information and Play Console › App access. Rotate `REVIEW_CODE` after review.
+- **Reviewer account (changed in plan 11):** set `REVIEW_EMAIL` and `REVIEW_PASSWORD` (10+ characters) on Render, and remove `REVIEW_CODE`. App Review taps **Sign in with email** and uses that address and password; no sign-up or email is needed. Put both in App Store Connect › App Review Information and Play Console › App access. Change the password after review.
 - **Gmail (sends the codes, as in api-oq-agile-athletes):** on the Google account, turn on 2-Step Verification, then create an app password (Google Account › Security › App passwords). On Render set `EMAIL_USER` (the Gmail address) and `EMAIL_APP_PASSWORD` (the 16 characters; spaces don't matter). Optional `MAIL_FROM` changes the display name, e.g. `Blinger <you@gmail.com>`. Members see that address, and Gmail limits how many messages an account sends a day: before launch, move to a transactional provider on a Blinger domain. Without these in production, email sign-in returns 503 and Apple/Google still work.
 - **Demo button:** "Explore demo profiles" shows only in development builds and mock (preview) builds, never in a store build talking to the API.
 - **Staging mode until launch:** the Render service runs with `DEPLOY_ENV=staging`, which serves the FICTIONAL fixtures (header `X-Blinger-Environment: staging`) and allows `npm run db:seed`. Fixtures now have gender and "Show me".
@@ -110,6 +110,13 @@ The app now collects a date of birth, a coarse area and, optionally, self-identi
 
 1. On Render set `DEPLOY_ENV=production` (fixtures stop being served at once).
 2. From a shell with the production `MONGODB_URI`, run `npm run db:unseed` in api-blinger (removes fixture accounts, profiles, likes, matches, messages and Break the Ice answers; real members are never touched).
-3. Rotate `REVIEW_CODE` (and change `REVIEW_EMAIL` if it was shared widely).
+3. Change `REVIEW_PASSWORD` (and change `REVIEW_EMAIL` if it was shared widely).
 4. Open Discover with a fresh account and check it shows no fixtures; check responses no longer carry `X-Blinger-Environment`.
 5. Revisit the binary gender decision and get legal review of the lawful basis for "Show me" (see api-blinger `docs/decisions.md`).
+
+## Email and password accounts (plan 11), for you to update
+
+- **Render:** replace `REVIEW_CODE` with `REVIEW_PASSWORD` (10+ characters). Leaving `REVIEW_CODE` set does nothing; leaving `REVIEW_EMAIL` without `REVIEW_PASSWORD` stops the server starting.
+- **App Store privacy / Play Data safety:** no new data types (email was declared in plan 10). Passwords are stored only as a bcrypt hash; say so if a form asks about credentials.
+- **Existing email accounts from plan 10 (staging only):** they have no password; use **Forgot password?** once to set one.
+- **No new native build** is needed for plan 11 (react-native-toast-message is JavaScript). A build made before plan 09 still needs replacing for photos.

@@ -1,7 +1,7 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { Image } from 'expo-image';
 import { Link, router } from 'expo-router';
-import { HeartHandshake, Mail, MessageCircleHeart, ShieldCheck, Sparkles, type LucideIcon } from 'lucide-react-native';
+import { HeartHandshake, Mail, MessageCircleHeart, UserPlus, ShieldCheck, Sparkles, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -98,11 +98,12 @@ export function WelcomeScreen() {
               />
             ) : null}
             <Button
-              label="Continue with email"
+              label="Create an account"
               variant={apple.isAvailable || google.isAvailable ? 'outline' : 'primary'}
-              icon={Mail}
-              onPress={() => router.push('/auth/email')}
+              icon={UserPlus}
+              onPress={() => router.push('/auth/sign-up')}
             />
+            <Button label="Sign in with email" variant="outline" icon={Mail} onPress={() => router.push('/auth/sign-in')} />
             {/* The demo uses FICTIONAL fixtures on the device: development and preview builds only. */}
             {__DEV__ || dataSource === 'mock' ? (
               <Button label="Explore demo profiles" variant="ghost" icon={HeartHandshake} loading={startingDemo} onPress={startDemo} />

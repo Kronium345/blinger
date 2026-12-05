@@ -25,9 +25,10 @@ export function PrivacyScreen() {
           ],
         },
         {
-          title: 'Your email address',
+          title: 'Your email address and password',
           paragraphs: [
-            'If you sign in with email, we use your address only to send your sign-in codes and to contact you about your account. It’s never shown to other members. Codes are single use and stop working after 10 minutes.',
+            'If you create an account with email, we use your address only to confirm it, to reset your password and to contact you about your account. It’s never shown to other members.',
+            'Your password is stored only as a one-way hash, so nobody at Blinger can read it. Codes we email you are single use and stop working after 10 minutes.',
           ],
         },
         {

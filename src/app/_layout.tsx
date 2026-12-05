@@ -5,7 +5,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import Toast from 'react-native-toast-message';
 import { useDeviceContext } from 'twrnc';
 
 import { BrandedLoadingScreen } from '@/components/brand/branded-loading-screen';
@@ -15,7 +16,8 @@ import { MembershipProvider } from '@/features/membership/membership-provider';
 import { ProfileLoadError } from '@/features/onboarding/profile-load-error';
 import { useOnboardingStatus } from '@/features/onboarding/use-onboarding-status';
 import { queryClient } from '@/lib/query-client';
-import { colors, tw } from '@/theme';
+import { toastConfig } from '@/lib/toast/toast-config';
+import { colors, spacing, tw } from '@/theme';
 
 // Keep the native splash (centred logo on espresso) up until the first real screen has laid out.
 // Called at module scope so it runs before React renders anything.
@@ -64,6 +66,7 @@ export default function RootLayout() {
 function RootStack() {
   const { status } = useSession();
   const { onboarding, retry } = useOnboardingStatus();
+  const insets = useSafeAreaInsets();
   const signedIn = status === 'signed-in';
   const isPublicPage = PUBLIC_PATHS.has(usePathname());
 
@@ -105,7 +108,9 @@ function RootStack() {
       >
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="welcome" />
-          <Stack.Screen name="auth/email" />
+          <Stack.Screen name="auth/sign-up" />
+          <Stack.Screen name="auth/sign-in" />
+          <Stack.Screen name="auth/forgot" />
         </Stack.Protected>
         {/* Signed in without a profile: onboarding only. Under 18: the adults-only screen only. */}
         <Stack.Protected guard={signedIn && onboarding === 'needed'}>
@@ -144,6 +149,8 @@ function RootStack() {
         <Stack.Screen name="privacy" />
         <Stack.Screen name="delete-account" />
       </Stack>
+      {/* Form results (sign-in, sign-up, password). After the Stack so it sits above every screen. */}
+      <Toast config={toastConfig} topOffset={insets.top + spacing.sm} />
     </View>
   );
 }

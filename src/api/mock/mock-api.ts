@@ -1,5 +1,5 @@
 import type { BlingerApi } from '../blinger-api';
-import { ApiError, type AuthSession, type CoachResult, type CoachSuggestion, type DiscoveryProfile, type SwipeDecision } from '../types';
+import { ApiError, PASSWORD_MAX, PASSWORD_MIN, type AuthSession, type CoachResult, type CoachSuggestion, type DiscoveryProfile, type SwipeDecision } from '../types';
 
 import { conversationCoachTemplates, datePlannerTemplates, profileCoachTemplates } from './coach-templates';
 import { fitsEachOther } from '../audience';
@@ -81,6 +81,26 @@ export function createMockApi({
 
   /** The two-way gender rule, as on the server (fixtures' "Show me" lives in DEMO_SHOW_ME). */
   const fits = (p: DiscoveryProfile) => fitsEachOther(profileStore.audience(userId()), { gender: p.gender, showMe: DEMO_SHOW_ME[p.id] });
+  // FICTIONAL email accounts for the mock, in memory only (gone when the app restarts).
+  const emailAccounts = new Map<string, string>();
+  const pendingSignUps = new Map<string, string>();
+  const pendingResets = new Set<string>();
+  const checkEmail = (email: string) => {
+    const normalised = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalised)) throw new ApiError('Enter a valid email address.', 400, 'VALIDATION_ERROR');
+    return normalised;
+  };
+  const checkPassword = (password: string) => {
+    if (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) {
+      throw new ApiError('The request failed validation.', 400, 'VALIDATION_ERROR');
+    }
+  };
+  const invalidCode = () => new ApiError('That code is wrong or has expired. Check it, or ask for a new one.', 400, 'INVALID_CODE');
+  const emailSession = (normalised: string): AuthSession => ({
+    ...session('email', `email-${normalised.replace(/[^a-z0-9]+/g, '-').slice(0, 40)}`),
+    email: normalised,
+  });
+
   const visible = () => profiles.filter((p) => !decided().has(p.id) && !blocked().has(p.id) && fits(p));
 
   const requireKnown = (targetId: string) => {
@@ -128,19 +148,43 @@ export function createMockApi({
         if (!idToken) throw new ApiError('Sign-in was not completed.', 400, 'MISSING_TOKEN');
         return session(provider, `${provider}-member`);
       },
-      async startEmail(email) {
+      // Same answers and errors as api-blinger. Codes are always MOCK_EMAIL_CODE (shown in mock builds).
+      async signUp(email, password) {
         await wait();
-        if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new ApiError('Enter a valid email address.', 400, 'VALIDATION_ERROR');
+        const normalised = checkEmail(email);
+        checkPassword(password);
+        if (!emailAccounts.has(normalised)) pendingSignUps.set(normalised, password);
       },
-      // The mock accepts MOCK_EMAIL_CODE for any address (shown on screen in mock builds only).
-      async verifyEmail(email, code) {
+      async confirmSignUp(email, code) {
         await wait();
-        if (code !== MOCK_EMAIL_CODE) {
-          throw new ApiError('That code is wrong or has expired. Check it, or ask for a new one.', 400, 'INVALID_CODE');
+        const normalised = checkEmail(email);
+        const password = pendingSignUps.get(normalised);
+        if (code !== MOCK_EMAIL_CODE || password === undefined) throw invalidCode();
+        pendingSignUps.delete(normalised);
+        emailAccounts.set(normalised, password);
+        return emailSession(normalised);
+      },
+      async signInWithPassword(email, password) {
+        await wait();
+        const normalised = checkEmail(email);
+        if (emailAccounts.get(normalised) !== password) {
+          throw new ApiError('Wrong email or password.', 401, 'INVALID_CREDENTIALS');
         }
-        const normalised = email.trim().toLowerCase();
-        const slug = normalised.replace(/[^a-z0-9]+/g, '-').slice(0, 40);
-        return { ...session('email', `email-${slug}`), email: normalised };
+        return emailSession(normalised);
+      },
+      async forgotPassword(email) {
+        await wait();
+        const normalised = checkEmail(email);
+        if (emailAccounts.has(normalised)) pendingResets.add(normalised);
+      },
+      async resetPassword(email, code, password) {
+        await wait();
+        const normalised = checkEmail(email);
+        checkPassword(password);
+        if (code !== MOCK_EMAIL_CODE || !pendingResets.has(normalised)) throw invalidCode();
+        pendingResets.delete(normalised);
+        emailAccounts.set(normalised, password);
+        return emailSession(normalised);
       },
       async startDemoSession() {
         await wait();

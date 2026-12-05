@@ -3,12 +3,12 @@ import { CreditCard, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { ApiError, dataSource, MOCK_EMAIL_CODE } from '@/api';
+import { ApiError } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { AppText } from '@/components/ui/text';
-import { EmailCodeField } from '@/features/auth/email-code-field';
-import { emailSignInError, isCompleteCode } from '@/features/auth/email-sign-in';
+import { PasswordField } from '@/components/ui/password-field';
+import { emailSignInError } from '@/features/auth/email-sign-in';
 import { useSession } from '@/features/auth/session-provider';
 import { useAppleSignIn } from '@/features/auth/use-apple-sign-in';
 import { useGoogleSignIn } from '@/features/auth/use-google-sign-in';
@@ -38,25 +38,9 @@ export function DeleteAccountFlow() {
   const [error, setError] = useState<string | null>(null);
   const renewing = isPlus && subscription?.willRenew !== false;
   const provider = session?.provider;
-  // Email members confirm with a fresh code (deletion needs a sign-in from the last 10 minutes).
+  // Email members re-enter their password (deletion needs a sign-in from the last 10 minutes).
   const emailReauth = provider === 'email' && !!session?.email;
-  const [codeSent, setCodeSent] = useState(false);
-  const [code, setCode] = useState('');
-
-  const sendCode = async () => {
-    if (!session?.email) return;
-    setError(null);
-    setBusy(true);
-    try {
-      await api.auth.startEmail(session.email);
-      setCode('');
-      setCodeSent(true);
-    } catch (e) {
-      setError(emailSignInError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const [password, setPassword] = useState('');
 
   const confirm = async () => {
     setError(null);
@@ -64,17 +48,17 @@ export function DeleteAccountFlow() {
     try {
       let token: string | undefined;
       if (emailReauth && session.email) {
-        if (!isCompleteCode(code)) {
-          setError('Enter the 6-digit code we emailed you.');
+        if (!password) {
+          setError('Enter your password to confirm it’s you.');
           setBusy(false);
           return;
         }
         try {
-          await signIn(await api.auth.verifyEmail(session.email, code));
+          await signIn(await api.auth.signInWithPassword(session.email, password));
         } catch (e) {
           setError(emailSignInError(e));
           setBusy(false);
-          return; // Wrong code: nothing deleted.
+          return; // Wrong password: nothing deleted.
         }
       } else if (provider === 'apple' || provider === 'google') {
         const fresh = await (provider === 'apple' ? apple : google).reauthenticate();
@@ -147,19 +131,13 @@ export function DeleteAccountFlow() {
           </AppText>
         ) : null}
         {emailReauth ? (
-          codeSent ? (
-            <>
-              <AppText variant="caption" color="textMuted">
-                We’ve emailed a code to {session.email}. Enter it to confirm it’s you.
-                {dataSource === 'mock' ? ` Preview build: use ${MOCK_EMAIL_CODE}.` : ''}
-              </AppText>
-              <EmailCodeField value={code} onChange={setCode} />
-            </>
-          ) : (
-            <AppText variant="caption" color="textMuted">
-              To confirm it’s you, we’ll email a 6-digit code to {session.email}.
-            </AppText>
-          )
+          <PasswordField
+            label="Your password"
+            purpose="current"
+            hint={`To confirm it’s you (${session.email}).`}
+            value={password}
+            onChangeText={setPassword}
+          />
         ) : null}
 
         {error ? (
@@ -168,11 +146,7 @@ export function DeleteAccountFlow() {
           </AppText>
         ) : null}
 
-        {emailReauth && !codeSent ? (
-          <Button label="Email me a code" variant="danger" icon={Trash2} loading={busy} onPress={sendCode} />
-        ) : (
-          <Button label="Delete my account" variant="danger" icon={Trash2} loading={busy} onPress={confirm} />
-        )}
+        <Button label="Delete my account" variant="danger" icon={Trash2} loading={busy} onPress={confirm} />
         <Button label="Keep my account" variant="ghost" disabled={busy} onPress={() => router.back()} />
       </ScrollView>
     </Screen>

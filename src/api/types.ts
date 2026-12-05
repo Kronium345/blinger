@@ -27,8 +27,11 @@ export type AuthSession = {
   email?: string;
 };
 
-/** A 6-digit sign-in code. */
+/** A 6-digit code (confirming a sign-up, resetting a password). */
 export const EMAIL_CODE_LENGTH = 6;
+/** Password length, as api-blinger checks it. Nothing else is required; passwords are never trimmed. */
+export const PASSWORD_MIN = 10;
+export const PASSWORD_MAX = 128;
 
 export type RelationshipGoal = 'long-term' | 'something-casual' | 'new-friends' | 'figuring-it-out';
 

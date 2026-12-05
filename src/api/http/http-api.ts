@@ -50,6 +50,9 @@ export type ServerSession = {
   userId: string;
 };
 
+/** An email session keeps the normalised address (SecureStore only), for re-auth before deletion. */
+const emailSession = (s: ServerSession, email: string) => toAuthSession(s, 'email', email.trim().toLowerCase());
+
 export function toAuthSession(s: ServerSession, provider: Exclude<AuthProvider, 'demo'>, email?: string): AuthSession {
   return {
     ...(provider === 'email' && email ? { email } : {}),
@@ -201,14 +204,20 @@ export function createHttpApi({ baseUrl, session, currentProvider = () => 'googl
       startDemoSession: () => Promise.reject(new ApiError('Demo mode uses the mock API.', 400, 'DEMO_UNAVAILABLE')),
       refresh: async (refreshToken) =>
         toAuthSession(await request<ServerSession>('POST', '/auth/refresh', { body: { refreshToken }, auth: false }), currentProvider()),
-      startEmail: async (email) => {
-        await request<{ sent: true }>('POST', '/auth/email/start', { body: { email: email.trim() }, auth: false });
+      signUp: async (email, password) => {
+        await request<{ sent: true }>('POST', '/auth/email/signup', { body: { email: email.trim(), password }, auth: false });
       },
-      verifyEmail: async (email, code) =>
-        toAuthSession(
-          await request<ServerSession>('POST', '/auth/email/verify', { body: { email: email.trim(), code }, auth: false }),
-          'email',
-          email.trim().toLowerCase(),
+      confirmSignUp: async (email, code) =>
+        emailSession(await request<ServerSession>('POST', '/auth/email/signup/confirm', { body: { email: email.trim(), code }, auth: false }), email),
+      signInWithPassword: async (email, password) =>
+        emailSession(await request<ServerSession>('POST', '/auth/email/signin', { body: { email: email.trim(), password }, auth: false }), email),
+      forgotPassword: async (email) => {
+        await request<{ sent: true }>('POST', '/auth/email/forgot', { body: { email: email.trim() }, auth: false });
+      },
+      resetPassword: async (email, code, password) =>
+        emailSession(
+          await request<ServerSession>('POST', '/auth/email/reset', { body: { email: email.trim(), code, password }, auth: false }),
+          email,
         ),
       signOut: async (refreshToken) => {
         if (refreshToken) await request<void>('POST', '/auth/logout', { body: { refreshToken }, auth: false });

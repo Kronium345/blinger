@@ -42,15 +42,21 @@ export interface BlingerApi {
     /** POST /auth/:provider { idToken } — the server verifies the Apple/Google ID token and starts a Blinger session. */
     signInWithProvider(provider: TokenProvider, idToken: string): Promise<AuthSession>;
     /**
-     * POST /auth/email/start { email } — emails a 6-digit code. Always resolves the same way whether
-     * or not the address has an account; past the per-address limits nothing more is sent.
+     * POST /auth/email/signup { email, password } — always resolves the same way: a new address gets a
+     * 6-digit code, an existing one an "already registered" email. Nothing is created yet.
      */
-    startEmail(email: string): Promise<void>;
+    signUp(email: string, password: string): Promise<void>;
+    /** POST /auth/email/signup/confirm { email, code } — creates the account. INVALID_CODE, CODE_ATTEMPTS. */
+    confirmSignUp(email: string, code: string): Promise<AuthSession>;
     /**
-     * POST /auth/email/verify { email, code } — 400 INVALID_CODE (wrong, expired or used),
-     * 429 CODE_ATTEMPTS (5 wrong tries: ask for a new code). The first success creates the account.
+     * POST /auth/email/signin { email, password } — 401 INVALID_CREDENTIALS for a wrong password or an
+     * unknown address alike; 429 TOO_MANY_ATTEMPTS after 10 wrong passwords in 15 minutes.
      */
-    verifyEmail(email: string, code: string): Promise<AuthSession>;
+    signInWithPassword(email: string, password: string): Promise<AuthSession>;
+    /** POST /auth/email/forgot { email } — always resolves; a reset code only for an existing account. */
+    forgotPassword(email: string): Promise<void>;
+    /** POST /auth/email/reset { email, code, password } — sets it, ends other sessions, signs in. */
+    resetPassword(email: string, code: string, password: string): Promise<AuthSession>;
     /** Local-only demo session for exploring fictional fixtures. No network. */
     startDemoSession(): Promise<AuthSession>;
     /** POST /auth/refresh { refreshToken } — single use; the old refresh token stops working. */

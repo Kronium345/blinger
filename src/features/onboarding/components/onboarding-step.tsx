@@ -8,7 +8,8 @@ import { Screen } from '@/components/ui/screen';
 import { AppText } from '@/components/ui/text';
 import { colors, iconSize, spacing, touchTarget } from '@/theme';
 
-export const ONBOARDING_STEPS = 8;
+/** 8 steps before the profile is saved, plus "Add your photos" straight after (uploads need the profile). */
+export const ONBOARDING_STEPS = 9;
 
 type OnboardingStepProps = {
   step: number;
