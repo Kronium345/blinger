@@ -8,6 +8,7 @@ import { sessionBridge } from './session-bridge';
 export type { BlingerApi } from './blinger-api';
 export { sessionBridge, type SessionEvent } from './session-bridge';
 export * from './types';
+export { MOCK_EMAIL_CODE } from './mock/mock-api';
 
 /**
  * "api" (api-blinger) or "mock" (fictional fixtures, no network). `.env.development` and
@@ -16,8 +17,8 @@ export * from './types';
 export const dataSource: 'mock' | 'api' = process.env.EXPO_PUBLIC_DATA_SOURCE === 'api' ? 'api' : 'mock';
 
 /** Which provider the signed-in session came from (the server's session doesn't say). */
-let currentProvider: 'apple' | 'google' = 'google';
-export function setCurrentProvider(provider: 'apple' | 'google') {
+let currentProvider: 'apple' | 'google' | 'email' = 'google';
+export function setCurrentProvider(provider: 'apple' | 'google' | 'email') {
   currentProvider = provider;
 }
 

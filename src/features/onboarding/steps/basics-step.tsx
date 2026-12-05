@@ -27,7 +27,7 @@ export function BasicsStep() {
       step={3}
       title="The basics"
       intro="Your first name or a nickname, and roughly where you are."
-      onContinue={() => router.push('/onboarding/interests')}
+      onContinue={() => router.push('/onboarding/gender')}
       blockedReason={blocked}
     >
       <TextField

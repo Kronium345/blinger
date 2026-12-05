@@ -27,3 +27,4 @@ Each file here is a self-contained plan for one feature, written before any app 
 | 07 | [Matches list, match profile, unmatch and Break the Ice](07-matches-break-the-ice.md) | done |
 | 08 | [Chat between matches](08-chat.md) | done |
 | 09 | [Profile photos: camera, library, uploads and signed serving](09-profile-photos.md) | approved |
+| 10 | [Email sign-in, gender, goals step and staging mode](10-email-sign-in-gender-goals.md) | approved |

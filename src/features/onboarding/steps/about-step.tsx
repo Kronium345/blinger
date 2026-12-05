@@ -20,7 +20,7 @@ export function AboutStep() {
 
   return (
     <OnboardingStep
-      step={5}
+      step={7}
       title="In your words"
       intro="Optional, but it gives people something to talk about. You can add or change this later."
       continueLabel={hasAnything ? 'Continue' : 'Skip for now'}

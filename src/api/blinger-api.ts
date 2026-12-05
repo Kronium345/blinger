@@ -1,6 +1,6 @@
 import type {
-  AuthProvider,
   AuthSession,
+  TokenProvider,
   CoachResult,
   ConsentRecord,
   ConversationCoachInput,
@@ -40,7 +40,17 @@ import type {
 export interface BlingerApi {
   auth: {
     /** POST /auth/:provider { idToken } — the server verifies the Apple/Google ID token and starts a Blinger session. */
-    signInWithProvider(provider: Exclude<AuthProvider, 'demo'>, idToken: string): Promise<AuthSession>;
+    signInWithProvider(provider: TokenProvider, idToken: string): Promise<AuthSession>;
+    /**
+     * POST /auth/email/start { email } — emails a 6-digit code. Always resolves the same way whether
+     * or not the address has an account; past the per-address limits nothing more is sent.
+     */
+    startEmail(email: string): Promise<void>;
+    /**
+     * POST /auth/email/verify { email, code } — 400 INVALID_CODE (wrong, expired or used),
+     * 429 CODE_ATTEMPTS (5 wrong tries: ask for a new code). The first success creates the account.
+     */
+    verifyEmail(email: string, code: string): Promise<AuthSession>;
     /** Local-only demo session for exploring fictional fixtures. No network. */
     startDemoSession(): Promise<AuthSession>;
     /** POST /auth/refresh { refreshToken } — single use; the old refresh token stops working. */

@@ -1,6 +1,6 @@
 import { createContext, use, useMemo, useState, type ReactNode } from 'react';
 
-import type { IdentityOption, ProfileInput, RelationshipGoal } from '@/api';
+import type { Gender, IdentityOption, ProfileInput, RelationshipGoal, ShowMe } from '@/api';
 
 /**
  * Onboarding answers, kept in memory only (never AsyncStorage or SecureStore): they include the date
@@ -13,6 +13,8 @@ export type OnboardingDraft = {
   birthDate: string | null;
   displayName: string;
   areaId: string | null;
+  gender: Gender | null;
+  showMe: ShowMe | null;
   goals: RelationshipGoal[];
   interests: string[];
   customInterests: string[];
@@ -27,6 +29,8 @@ export const EMPTY_DRAFT: OnboardingDraft = {
   birthDate: null,
   displayName: '',
   areaId: null,
+  gender: null,
+  showMe: null,
   goals: [],
   interests: [],
   customInterests: [],
@@ -37,12 +41,14 @@ export const EMPTY_DRAFT: OnboardingDraft = {
 
 /** The PUT /profiles/me body that finishes onboarding. */
 export function draftToInput(draft: OnboardingDraft, agreementVersion: string): ProfileInput {
-  if (!draft.birthDate || !draft.areaId) throw new Error('Onboarding is not complete.');
+  if (!draft.birthDate || !draft.areaId || !draft.gender || !draft.showMe) throw new Error('Onboarding is not complete.');
   return {
     displayName: draft.displayName.trim().replace(/\s+/g, ' '),
     birthDate: draft.birthDate,
     areaId: draft.areaId,
     goals: draft.goals,
+    gender: draft.gender,
+    showMe: draft.showMe,
     interests: draft.interests,
     customInterests: draft.customInterests,
     bio: draft.bio.trim(),

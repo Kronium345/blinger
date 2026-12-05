@@ -10,6 +10,7 @@ import { AppText } from '@/components/ui/text';
 import { TextField } from '@/components/ui/text-field';
 import { useSession } from '@/features/auth/session-provider';
 import { AreaPicker } from '@/features/onboarding/components/area-picker';
+import { GenderPicker } from '@/features/onboarding/components/gender-picker';
 import { GoalPicker } from '@/features/onboarding/components/goal-picker';
 import { InterestPicker } from '@/features/onboarding/components/interest-picker';
 import { PromptPicker } from '@/features/onboarding/components/prompt-picker';
@@ -51,6 +52,8 @@ function EditForm({ profile, options }: { profile: MyProfile; options: ProfileOp
   const [form, setForm] = useState({
     displayName: profile.displayName,
     areaId: profile.areaId,
+    gender: profile.gender,
+    showMe: profile.showMe,
     goals: profile.goals,
     interests: profile.interests,
     customInterests: profile.customInterests,
@@ -68,7 +71,9 @@ function EditForm({ profile, options }: { profile: MyProfile; options: ProfileOp
     ? 'Check your name.'
     : !form.areaId
       ? 'Choose your area.'
-      : form.goals.length === 0
+      : !form.gender || !form.showMe
+        ? 'Choose your gender and who you’d like to see.'
+        : form.goals.length === 0
         ? 'Pick at least one thing you’re looking for.'
         : (countError ?? (bioError || promptError ? 'Check the highlighted text.' : null));
 
@@ -77,6 +82,8 @@ function EditForm({ profile, options }: { profile: MyProfile; options: ProfileOp
       api.me.saveProfile({
         displayName: form.displayName,
         areaId: form.areaId ?? '',
+        gender: form.gender ?? 'woman',
+        showMe: form.showMe ?? 'everyone',
         goals: form.goals,
         interests: form.interests,
         customInterests: form.customInterests,
@@ -116,6 +123,7 @@ function EditForm({ profile, options }: { profile: MyProfile; options: ProfileOp
           Your area
         </AppText>
         <AreaPicker areas={options.areas} value={form.areaId} onChange={(areaId) => update({ areaId })} />
+        <GenderPicker options={options} gender={form.gender} showMe={form.showMe} onChange={(patch) => update(patch)} />
         <AppText variant="heading" accessibilityRole="header">
           Looking for
         </AppText>

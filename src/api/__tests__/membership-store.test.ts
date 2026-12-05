@@ -241,6 +241,8 @@ describe('account deletion (DELETE /users/me)', () => {
       birthDate: '1994-02-01',
       areaId: 'leeds',
       goals: ['long-term'],
+      gender: 'man',
+      showMe: 'women',
       interests: ['Cooking', 'Hiking', 'Reading'],
       customInterests: [],
       bio: '',
@@ -248,7 +250,7 @@ describe('account deletion (DELETE /users/me)', () => {
       acceptAgreementVersion: '2026-12-04',
     });
     const ids = (await api.discovery.getCandidates({ limit: 50 })).items.map((p) => p.id);
-    expect(ids).toEqual(expect.arrayContaining(['demo-02', 'demo-03']));
+    expect(ids).toEqual(expect.arrayContaining(['demo-01', 'demo-03']));
   });
 
   it('lets demo sessions delete without signing in again and leaves other accounts alone', async () => {

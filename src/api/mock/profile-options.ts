@@ -85,6 +85,15 @@ export const MOCK_PROFILE_OPTIONS: ProfileOptions = {
     },
   ],
   goals: ['long-term', 'something-casual', 'new-friends', 'figuring-it-out'],
+  genders: [
+    { id: 'man', label: 'Man' },
+    { id: 'woman', label: 'Woman' },
+  ],
+  showMe: [
+    { id: 'men', label: 'Men' },
+    { id: 'women', label: 'Women' },
+    { id: 'everyone', label: 'Everyone' },
+  ],
   promptQuestions: [
     { id: 'perfect-sunday', question: 'A perfect Sunday looks like…' },
     { id: 'geek-out', question: 'I geek out about…' },

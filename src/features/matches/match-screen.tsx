@@ -4,7 +4,7 @@ import { HeartCrack, MapPin, MessageCircle, MessageCircleQuestion, ShieldAlert, 
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
-import { ApiError, GOAL_LABELS, ICEBREAKER_ANSWER_MAX, type Icebreaker, type MatchDetail } from '@/api';
+import { ApiError, GENDER_LABELS, GOAL_LABELS, ICEBREAKER_ANSWER_MAX, type Icebreaker, type MatchDetail } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -106,6 +106,7 @@ export function MatchScreen() {
             <View style={styles.meta}>
               <MapPin size={iconSize.sm} color={colors.textMuted} />
               <AppText variant="caption" color="textMuted">
+                {profile.gender ? `${GENDER_LABELS[profile.gender]} · ` : ''}
                 {profile.areaLabel}
               </AppText>
             </View>

@@ -44,6 +44,8 @@ const nonTextPairs: [string, string, string][] = [
   ['focus ring on surface', colors.focus, colors.surface],
   ['focus (selected photo outline) on background', colors.focus, colors.background],
   ['danger (invalid input) on surface', colors.danger, colors.surface],
+  ['primary (choice card icon) on surfaceMuted bubble', colors.primary, colors.surfaceMuted],
+  ['onPrimary (selected choice card icon) on accent bubble', colors.onPrimary, colors.accent],
 ];
 
 describe('Copper & Cream contrast (WCAG AA)', () => {

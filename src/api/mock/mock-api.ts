@@ -2,7 +2,8 @@ import type { BlingerApi } from '../blinger-api';
 import { ApiError, type AuthSession, type CoachResult, type CoachSuggestion, type DiscoveryProfile, type SwipeDecision } from '../types';
 
 import { conversationCoachTemplates, datePlannerTemplates, profileCoachTemplates } from './coach-templates';
-import { DEMO_LIKED_YOU, DEMO_MATCHES, DEMO_ME, DEMO_PROFILES } from './fixtures';
+import { fitsEachOther } from '../audience';
+import { DEMO_LIKED_YOU, DEMO_MATCHES, DEMO_ME, DEMO_PROFILES, DEMO_SHOW_ME } from './fixtures';
 import { createMatchStore, type MatchStore } from './match-store';
 import { createMembershipStore, type MembershipStore } from './membership-store';
 import { MOCK_PROFILE_OPTIONS } from './profile-options';
@@ -40,6 +41,8 @@ function mockSignInTime(token: string | null | undefined) {
   return Number.isFinite(t) ? t : 0;
 }
 const RECENT_AUTH_MS = 10 * 60_000;
+/** FICTIONAL: the one code the mock accepts for email sign-in. */
+export const MOCK_EMAIL_CODE = '123456';
 
 /**
  * In-memory stand-in for api-blinger. It follows the same rules the server will
@@ -76,13 +79,21 @@ export function createMockApi({
     return blockedByUser.get(id)!;
   };
 
-  const visible = () => profiles.filter((p) => !decided().has(p.id) && !blocked().has(p.id));
+  /** The two-way gender rule, as on the server (fixtures' "Show me" lives in DEMO_SHOW_ME). */
+  const fits = (p: DiscoveryProfile) => fitsEachOther(profileStore.audience(userId()), { gender: p.gender, showMe: DEMO_SHOW_ME[p.id] });
+  const visible = () => profiles.filter((p) => !decided().has(p.id) && !blocked().has(p.id) && fits(p));
 
   const requireKnown = (targetId: string) => {
     const profile = profiles.find((p) => p.id === targetId);
     if (!profile || blocked().has(targetId)) {
       throw new ApiError('This profile is no longer available.', 404, 'NOT_FOUND');
     }
+    return profile;
+  };
+  /** Likes and undo also need the two-way rule (safety actions never do: anyone can be blocked). */
+  const requireFit = (targetId: string) => {
+    const profile = requireKnown(targetId);
+    if (!fits(profile)) throw new ApiError('This profile is no longer available.', 404, 'NOT_FOUND');
     return profile;
   };
 
@@ -116,6 +127,20 @@ export function createMockApi({
         await wait();
         if (!idToken) throw new ApiError('Sign-in was not completed.', 400, 'MISSING_TOKEN');
         return session(provider, `${provider}-member`);
+      },
+      async startEmail(email) {
+        await wait();
+        if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new ApiError('Enter a valid email address.', 400, 'VALIDATION_ERROR');
+      },
+      // The mock accepts MOCK_EMAIL_CODE for any address (shown on screen in mock builds only).
+      async verifyEmail(email, code) {
+        await wait();
+        if (code !== MOCK_EMAIL_CODE) {
+          throw new ApiError('That code is wrong or has expired. Check it, or ask for a new one.', 400, 'INVALID_CODE');
+        }
+        const normalised = email.trim().toLowerCase();
+        const slug = normalised.replace(/[^a-z0-9]+/g, '-').slice(0, 40);
+        return { ...session('email', `email-${slug}`), email: normalised };
       },
       async startDemoSession() {
         await wait();
@@ -221,7 +246,7 @@ export function createMockApi({
       async decide(targetId, action) {
         await wait();
         profileStore.requireProfile(userId());
-        requireKnown(targetId);
+        requireFit(targetId);
         const id = userId();
         if (action === 'like') {
           membership.consumeLike(id);
@@ -236,14 +261,14 @@ export function createMockApi({
       async received() {
         await wait();
         profileStore.requireProfile(userId());
-        const pending = profiles.filter((p) => likedYou.has(p.id) && !decided().has(p.id) && !blocked().has(p.id));
+        const pending = profiles.filter((p) => likedYou.has(p.id) && !decided().has(p.id) && !blocked().has(p.id) && fits(p));
         return { count: pending.length, profiles: membership.canSeeIncomingLikes(userId()) ? pending : null };
       },
       async undo() {
         await wait();
         const targetId = membership.undo(userId());
         // A block or report since the pass makes it ineligible (safety actions are never undone).
-        const profile = requireKnown(targetId);
+        const profile = requireFit(targetId);
         decided().delete(targetId);
         return { profile };
       },

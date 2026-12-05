@@ -10,7 +10,7 @@
  * No ethnicity, hair colour or other self-identification is attached to fixtures:
  * those are optional, member-disclosed fields that discovery never exposes.
  */
-import type { DiscoveryProfile, MyProfile } from '../types';
+import type { DiscoveryProfile, MyProfile, ShowMe } from '../types';
 
 export const DEMO_ME: MyProfile = {
   id: 'demo-me',
@@ -21,6 +21,8 @@ export const DEMO_ME: MyProfile = {
   areaLabel: 'Central London',
   bio: 'A fictional demo member, here to try Blinger out.',
   goals: ['long-term', 'new-friends'],
+  gender: 'woman',
+  showMe: 'everyone',
   interests: ['Live music', 'Cooking', 'Hiking', 'Film photography', 'Board games'],
   customInterests: [],
   prompt: null,
@@ -30,6 +32,7 @@ export const DEMO_ME: MyProfile = {
 export const DEMO_PROFILES: DiscoveryProfile[] = [
   {
     id: 'demo-01',
+    gender: 'woman',
     displayName: 'Amara',
     age: 29,
     areaLabel: 'South London',
@@ -43,6 +46,7 @@ export const DEMO_PROFILES: DiscoveryProfile[] = [
   },
   {
     id: 'demo-02',
+    gender: 'man',
     displayName: 'Rory',
     age: 33,
     areaLabel: 'Manchester',
@@ -56,6 +60,7 @@ export const DEMO_PROFILES: DiscoveryProfile[] = [
   },
   {
     id: 'demo-03',
+    gender: 'woman',
     displayName: 'Kemi',
     age: 26,
     areaLabel: 'Birmingham',
@@ -69,6 +74,7 @@ export const DEMO_PROFILES: DiscoveryProfile[] = [
   },
   {
     id: 'demo-04',
+    gender: 'man',
     displayName: 'Fionn',
     age: 31,
     areaLabel: 'Glasgow',
@@ -82,6 +88,7 @@ export const DEMO_PROFILES: DiscoveryProfile[] = [
   },
   {
     id: 'demo-05',
+    gender: 'woman',
     displayName: 'Zara',
     age: 35,
     areaLabel: 'Leeds',
@@ -95,6 +102,7 @@ export const DEMO_PROFILES: DiscoveryProfile[] = [
   },
   {
     id: 'demo-06',
+    gender: 'man',
     displayName: 'Callum',
     age: 28,
     areaLabel: 'Bristol',
@@ -108,6 +116,7 @@ export const DEMO_PROFILES: DiscoveryProfile[] = [
   },
   {
     id: 'demo-07',
+    gender: 'woman',
     displayName: 'Nia',
     age: 30,
     areaLabel: 'Cardiff',
@@ -121,6 +130,7 @@ export const DEMO_PROFILES: DiscoveryProfile[] = [
   },
   {
     id: 'demo-08',
+    gender: 'man',
     displayName: 'Ewan',
     age: 34,
     areaLabel: 'Edinburgh',
@@ -158,3 +168,18 @@ export const DEMO_MATCHES = [
 ];
 
 export const DEMO_LIKED_YOU = new Set(['demo-01', 'demo-04', 'demo-07']);
+
+/**
+ * FICTIONAL fixtures' private "Show me" answers, kept apart from the public profile view as on the
+ * server. Spread so the demo member (a woman who wants to see everyone) sees all but one.
+ */
+export const DEMO_SHOW_ME: Record<string, ShowMe> = {
+  'demo-01': 'everyone',
+  'demo-02': 'women',
+  'demo-03': 'everyone',
+  'demo-04': 'everyone',
+  'demo-05': 'men',
+  'demo-06': 'women',
+  'demo-07': 'everyone',
+  'demo-08': 'women',
+};

@@ -4,7 +4,7 @@ import { Bell, BellRing, LifeBuoy, Lock, LogOut, Pencil, ShieldCheck, Sparkles, 
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { dataSource, GOAL_LABELS } from '@/api';
+import { dataSource, GENDER_LABELS, GOAL_LABELS } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Screen } from '@/components/ui/screen';
@@ -18,7 +18,7 @@ import { notificationPermission, requestNotificationPermission, type PermissionS
 import { colors, radius, spacing } from '@/theme';
 import { useTabBarClearance } from '@/components/ui/tab-bar-clearance';
 
-const PROVIDER_LABEL = { apple: 'Apple', google: 'Google', demo: 'Demo' } as const;
+const PROVIDER_LABEL = { apple: 'Apple', google: 'Google', email: 'Email', demo: 'Demo' } as const;
 
 export function ProfileScreen() {
   const clearance = useTabBarClearance();
@@ -51,7 +51,12 @@ export function ProfileScreen() {
 
         <View style={styles.card}>
           <AppText variant="heading">{me.data ? `${me.data.displayName}, ${me.data.age}` : '…'}</AppText>
-          {me.data ? <AppText color="textMuted">{me.data.areaLabel}</AppText> : null}
+          {me.data ? (
+            <AppText color="textMuted">
+              {me.data.gender ? `${GENDER_LABELS[me.data.gender]} · ` : ''}
+              {me.data.areaLabel}
+            </AppText>
+          ) : null}
           <AppText variant="caption" color="textMuted">
             Signed in with {session ? PROVIDER_LABEL[session.provider] : '…'} · {session?.isDemo || dataSource === 'mock' ? 'mock data' : 'Blinger API'}
           </AppText>

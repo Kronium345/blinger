@@ -96,3 +96,20 @@ The app now collects a date of birth, a coarse area and, optionally, self-identi
 - **Reviewer notes:** photos can be reported from any card, match, profile or message (Report › reason); a report keeps the reported member's photos as evidence. Explain that photos are currently visible immediately and that an operator can take one down at once (`npm run photos:hide` in api-blinger) until a review queue exists.
 - **api-blinger on Render:** set `PHOTO_URL_SECRET` (render.yaml generates it on a new Blueprint sync; add it by hand on an existing service: at least 32 random characters). Without it, photos are hidden and uploads return 503. Leave `PHOTO_DEFAULT_STATUS=visible` until moderation exists.
 - **New native build:** expo-camera, expo-image-picker and expo-image-manipulator are native modules: rebuild the Android and iOS development builds before testing.
+
+## Email sign-in, gender and staging mode (plan 10), for you to update
+
+- **App Store privacy (App Privacy):** add *Contact Info › Email Address*: collected, linked to the user, used for App Functionality (sign-in) only, not used for tracking. Gender and "Show me" fall under *Sensitive Info* if you treat "Show me" as orientation-revealing (recommended): collected, linked, App Functionality only.
+- **Google Play Data safety:** add *Personal info › Email address* (account management) and *Personal info › Sexual orientation / Other info* for "Show me" and gender: collected, not shared, App functionality, deletable (Delete account).
+- **Reviewer account:** set `REVIEW_EMAIL` and `REVIEW_CODE` (6 digits) on Render. App Review signs in with **Continue with email** using that address and code; no email is sent for it. Put both in App Store Connect › App Review Information and Play Console › App access. Rotate `REVIEW_CODE` after review.
+- **Resend:** verify your sending domain in Resend (Domains › Add domain, then the DNS records it shows), create an API key with *Sending access* only, and set `RESEND_API_KEY` and `MAIL_FROM` (for example `Blinger <hello@your-domain>`) on Render. Until a domain is verified Resend only delivers to your own address from `onboarding@resend.dev`. Without a key in production, email sign-in returns 503 and Apple/Google still work.
+- **Demo button:** "Explore demo profiles" shows only in development builds and mock (preview) builds, never in a store build talking to the API.
+- **Staging mode until launch:** the Render service runs with `DEPLOY_ENV=staging`, which serves the FICTIONAL fixtures (header `X-Blinger-Environment: staging`) and allows `npm run db:seed`. Fixtures now have gender and "Show me".
+
+### Launch checklist (before any real member can sign up)
+
+1. On Render set `DEPLOY_ENV=production` (fixtures stop being served at once).
+2. From a shell with the production `MONGODB_URI`, run `npm run db:unseed` in api-blinger (removes fixture accounts, profiles, likes, matches, messages and Break the Ice answers; real members are never touched).
+3. Rotate `REVIEW_CODE` (and change `REVIEW_EMAIL` if it was shared widely).
+4. Open Discover with a fresh account and check it shows no fixtures; check responses no longer carry `X-Blinger-Environment`.
+5. Revisit the binary gender decision and get legal review of the lawful basis for "Show me" (see api-blinger `docs/decisions.md`).

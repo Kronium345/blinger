@@ -5,7 +5,9 @@
  * self-identification data: those stay server-side with restricted access.
  */
 
-export type AuthProvider = 'apple' | 'google' | 'demo';
+export type AuthProvider = 'apple' | 'google' | 'email' | 'demo';
+/** Providers that return an ID token for POST /auth/:provider. */
+export type TokenProvider = 'apple' | 'google';
 
 export type AuthSession = {
   /** Short-lived access token; sent as a Bearer token. */
@@ -18,9 +20,25 @@ export type AuthSession = {
   provider: AuthProvider;
   /** True for the local demo session, which talks to the mock API only. */
   isDemo: boolean;
+  /**
+   * Email sessions only: the address signed in with, kept in SecureStore with the session so the
+   * app can send a fresh code (account deletion needs a recent sign-in). Never shown to others.
+   */
+  email?: string;
 };
 
+/** A 6-digit sign-in code. */
+export const EMAIL_CODE_LENGTH = 6;
+
 export type RelationshipGoal = 'long-term' | 'something-casual' | 'new-friends' | 'figuring-it-out';
+
+/** Man or Woman only (owner's decision 2026-12-05). Shown on profiles. */
+export type Gender = 'man' | 'woman';
+/** Who a member wants to see. Private: only its owner ever receives it (it can reveal orientation). */
+export type ShowMe = 'men' | 'women' | 'everyone';
+
+export const GENDER_LABELS: Record<Gender, string> = { man: 'Man', woman: 'Woman' };
+export const SHOW_ME_LABELS: Record<ShowMe, string> = { men: 'Men', women: 'Women', everyone: 'Everyone' };
 
 export const GOAL_LABELS: Record<RelationshipGoal, string> = {
   'long-term': 'Long-term partner',
@@ -74,6 +92,8 @@ export type DiscoveryProfile = {
   areaLabel: string;
   bio: string;
   goals: RelationshipGoal[];
+  /** null for profiles from before gender was asked. `showMe` is never part of this view. */
+  gender?: Gender | null;
   interests: string[];
   prompt?: ProfilePrompt;
   photos: PhotoRef[];
@@ -93,6 +113,10 @@ export type MyProfile = {
   areaLabel: string;
   bio: string;
   goals: RelationshipGoal[];
+  /** null on profiles from before plan 10: the app then asks for it before Discover. */
+  gender: Gender | null;
+  /** Private: only the owner sees it. */
+  showMe: ShowMe | null;
   /** From the curated list. */
   interests: string[];
   /** The member's own tags (up to 3). */
@@ -108,6 +132,8 @@ export type ProfileInput = {
   birthDate?: string;
   areaId: string;
   goals: RelationshipGoal[];
+  gender: Gender;
+  showMe: ShowMe;
   interests: string[];
   customInterests: string[];
   bio: string;
@@ -133,6 +159,8 @@ export type ProfileOptions = {
   areas: Area[];
   interestGroups: { id: string; label: string; interests: string[] }[];
   goals: RelationshipGoal[];
+  genders: { id: Gender; label: string }[];
+  showMe: { id: ShowMe; label: string }[];
   promptQuestions: { id: string; question: string }[];
   agreementVersion: string;
   limits: ProfileLimits;

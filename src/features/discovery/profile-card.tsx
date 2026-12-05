@@ -2,7 +2,7 @@ import { Ellipsis, MapPin, Sparkles, Target } from 'lucide-react-native';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { GOAL_LABELS, type DiscoveryProfile } from '@/api';
+import { GENDER_LABELS, GOAL_LABELS, type DiscoveryProfile } from '@/api';
 import { Chip } from '@/components/ui/chip';
 import { AppText } from '@/components/ui/text';
 import { colors, elevation, iconSize, radius, spacing, touchTarget } from '@/theme';
@@ -57,6 +57,7 @@ export const ProfileCard = memo(function ProfileCard({ profile, commonGround, on
           </AppText>
           <AppText variant="heading" color="textMuted">
             {profile.age}
+            {profile.gender ? ` · ${GENDER_LABELS[profile.gender]}` : ''}
           </AppText>
         </View>
 

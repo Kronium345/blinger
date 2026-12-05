@@ -70,7 +70,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const current = sessionRef.current;
         if (!current || current.isDemo) return;
         if (event.type === 'refreshed') {
-          const next = { ...event.session, provider: current.provider };
+          // The server's session doesn't carry the provider or the email: keep them from before.
+          const next = { ...event.session, provider: current.provider, ...(current.email ? { email: current.email } : {}) };
           setSession(next);
           saveSession(next).catch(() => {});
         } else {
@@ -103,7 +104,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const backend = session?.isDemo ? demoApi : api;
       if (session && !session.isDemo && session.provider !== 'demo' && providerToken) {
         // A fresh sign-in satisfies the server's recent-auth check for deletion.
-        await signIn(await api.auth.signInWithProvider(session.provider, providerToken));
+        if (session.provider === 'apple' || session.provider === 'google') {
+          await signIn(await api.auth.signInWithProvider(session.provider, providerToken));
+        }
       }
       // Throws on failure so the screen can say so; nothing local is cleared until it succeeds.
       await backend.users.deleteMe();

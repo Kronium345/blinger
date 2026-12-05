@@ -2,7 +2,7 @@ import { ageOn } from '@/features/onboarding/rules/age';
 import { curatedMatch, customTagError, interestCountError, normaliseTag, tagKey } from '@/features/onboarding/rules/interests';
 import { containsContactInfo, displayNameError } from '@/features/onboarding/rules/profile-text';
 
-import { ApiError, type ConsentRecord, type IdentityOption, type MyProfile, type ProfileInput, type SelfIdentification } from '../types';
+import { ApiError, type ConsentRecord, type Gender, type IdentityOption, type ShowMe, type MyProfile, type ProfileInput, type SelfIdentification } from '../types';
 import { MOCK_PROFILE_OPTIONS, MOCK_SELF_ID_CONSENT_VERSION } from './profile-options';
 
 const options = MOCK_PROFILE_OPTIONS;
@@ -41,6 +41,16 @@ export function createProfileStore(seed: MyProfile[], now: () => Date = () => ne
       return profile;
     },
 
+    /** Gender and "Show me" for the two-way rule; 409 PROFILE_INCOMPLETE without them, as on the server. */
+    audience(userId: string): { gender: Gender; showMe: ShowMe } {
+      const profile = profiles.get(userId);
+      if (!profile) throw new ApiError('Finish setting up your profile first.', 409, 'PROFILE_REQUIRED');
+      if (!profile.gender || !profile.showMe) {
+        throw new ApiError('Add your gender and who you’d like to see to your profile first.', 409, 'PROFILE_INCOMPLETE');
+      }
+      return { gender: profile.gender, showMe: profile.showMe };
+    },
+
     /** Discovery and likes need a finished profile, as on the server. */
     requireProfile(userId: string) {
       if (!profiles.has(userId)) throw new ApiError('Finish setting up your profile first.', 409, 'PROFILE_REQUIRED');
@@ -56,6 +66,8 @@ export function createProfileStore(seed: MyProfile[], now: () => Date = () => ne
       const area = options.areas.find((a) => a.id === input.areaId);
       if (!area) throw invalid('Choose an area from the list.');
       if (input.goals.length < limits.goals.min) throw invalid('Pick at least one goal.');
+      if (!options.genders.some((g) => g.id === input.gender)) throw invalid('Choose your gender.');
+      if (!options.showMe.some((s) => s.id === input.showMe)) throw invalid('Choose who you’d like to see.');
 
       const curatedList = options.interestGroups.flatMap((g) => g.interests);
       const curated: string[] = [];
@@ -127,6 +139,8 @@ export function createProfileStore(seed: MyProfile[], now: () => Date = () => ne
         areaLabel: area.label,
         bio: input.bio.trim(),
         goals: [...new Set(input.goals)],
+        gender: input.gender,
+        showMe: input.showMe,
         interests: curated,
         customInterests: custom,
         prompt,

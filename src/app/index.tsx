@@ -10,5 +10,6 @@ export default function Index() {
   if (status !== 'signed-in') return <Redirect href="/welcome" />;
   if (onboarding === 'needed') return <Redirect href="/onboarding" />;
   if (onboarding === 'underage') return <Redirect href="/underage" />;
+  if (onboarding === 'incomplete') return <Redirect href="/profile/gender" />;
   return <Redirect href="/discover" />;
 }

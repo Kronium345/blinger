@@ -25,6 +25,19 @@ export function PrivacyScreen() {
           ],
         },
         {
+          title: 'Your email address',
+          paragraphs: [
+            'If you sign in with email, we use your address only to send your sign-in codes and to contact you about your account. It’s never shown to other members. Codes are single use and stop working after 10 minutes.',
+          ],
+        },
+        {
+          title: 'Your gender and who you’d like to see',
+          paragraphs: [
+            'Your gender (man or woman) is shown on your profile.',
+            'Who you’d like to see (men, women or everyone) is private: only you can see it. We use it only to decide who you see and who sees you, both ways, and never for ranking, analytics, notifications or Spark Coach. You can change both in Edit profile.',
+          ],
+        },
+        {
           title: 'Your location',
           paragraphs: [
             'If you choose “Use my location”, your phone works out your nearest town or city once. Only that area is sent to Blinger and shown on your profile. Your exact location is never sent, stored or shared, and you can always pick your area from a list instead.',

@@ -8,7 +8,7 @@ import { Screen } from '@/components/ui/screen';
 import { AppText } from '@/components/ui/text';
 import { colors, iconSize, spacing, touchTarget } from '@/theme';
 
-export const ONBOARDING_STEPS = 6;
+export const ONBOARDING_STEPS = 8;
 
 type OnboardingStepProps = {
   step: number;

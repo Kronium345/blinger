@@ -43,7 +43,7 @@ export function IdentityStep() {
 
   return (
     <OnboardingStep
-      step={6}
+      step={8}
       title="Optional: how you identify"
       intro="Blinger celebrates Black and redheaded communities and welcomes respectful adults of every background. You don’t need to answer this."
       continueLabel={chosen ? 'Save and finish' : 'Skip and finish'}

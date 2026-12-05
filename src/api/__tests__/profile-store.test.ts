@@ -15,6 +15,8 @@ const valid: ProfileInput = {
   birthDate: '1996-04-20',
   areaId: 'leeds',
   goals: ['long-term'],
+  gender: 'woman',
+  showMe: 'everyone',
   interests: ['Cooking', 'hiking'],
   customInterests: ['Afrobeats', 'live music'],
   bio: 'Fictional test member.',

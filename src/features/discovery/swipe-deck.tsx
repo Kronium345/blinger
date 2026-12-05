@@ -16,7 +16,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import type { DiscoveryProfile, SwipeDecision } from '@/api';
+import { GENDER_LABELS, type DiscoveryProfile, type SwipeDecision } from '@/api';
 import { AppText } from '@/components/ui/text';
 import { colors, iconSize, motion, radius, spacing } from '@/theme';
 
@@ -78,7 +78,7 @@ export function SwipeDeck({ profiles, commonGroundFor, onDecision, onSafety, can
         canLike={canLike}
         onLikeBlocked={onLikeBlocked}
         onCommit={commit}
-        accessibilityLabel={`${top.displayName}, ${top.age}, ${top.areaLabel}.${top.isFixture ? ' Fictional demo profile.' : ''}`}
+        accessibilityLabel={`${top.displayName}, ${top.age}${top.gender ? `, ${GENDER_LABELS[top.gender]}` : ''}, ${top.areaLabel}.${top.isFixture ? ' Fictional demo profile.' : ''}`}
       >
         <ProfileCard profile={top} commonGround={commonGroundFor(top)} onSafety={() => onSafety(top)} />
       </TopCard>

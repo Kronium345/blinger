@@ -50,8 +50,9 @@ export type ServerSession = {
   userId: string;
 };
 
-export function toAuthSession(s: ServerSession, provider: Exclude<AuthProvider, 'demo'>): AuthSession {
+export function toAuthSession(s: ServerSession, provider: Exclude<AuthProvider, 'demo'>, email?: string): AuthSession {
   return {
+    ...(provider === 'email' && email ? { email } : {}),
     accessToken: s.accessToken,
     refreshToken: s.refreshToken,
     expiresAt: s.accessTokenExpiresAt,
@@ -200,6 +201,15 @@ export function createHttpApi({ baseUrl, session, currentProvider = () => 'googl
       startDemoSession: () => Promise.reject(new ApiError('Demo mode uses the mock API.', 400, 'DEMO_UNAVAILABLE')),
       refresh: async (refreshToken) =>
         toAuthSession(await request<ServerSession>('POST', '/auth/refresh', { body: { refreshToken }, auth: false }), currentProvider()),
+      startEmail: async (email) => {
+        await request<{ sent: true }>('POST', '/auth/email/start', { body: { email: email.trim() }, auth: false });
+      },
+      verifyEmail: async (email, code) =>
+        toAuthSession(
+          await request<ServerSession>('POST', '/auth/email/verify', { body: { email: email.trim(), code }, auth: false }),
+          'email',
+          email.trim().toLowerCase(),
+        ),
       signOut: async (refreshToken) => {
         if (refreshToken) await request<void>('POST', '/auth/logout', { body: { refreshToken }, auth: false });
       },

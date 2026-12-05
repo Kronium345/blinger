@@ -105,6 +105,7 @@ function RootStack() {
       >
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="welcome" />
+          <Stack.Screen name="auth/email" />
         </Stack.Protected>
         {/* Signed in without a profile: onboarding only. Under 18: the adults-only screen only. */}
         <Stack.Protected guard={signedIn && onboarding === 'needed'}>
@@ -112,6 +113,10 @@ function RootStack() {
         </Stack.Protected>
         <Stack.Protected guard={signedIn && onboarding === 'underage'}>
           <Stack.Screen name="underage" />
+        </Stack.Protected>
+        {/* A profile from before gender was asked: that one step, then the tabs. */}
+        <Stack.Protected guard={signedIn && onboarding === 'incomplete'}>
+          <Stack.Screen name="profile/gender" options={{ gestureEnabled: false }} />
         </Stack.Protected>
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="legal/[doc]" options={{ presentation: 'modal' }} />
