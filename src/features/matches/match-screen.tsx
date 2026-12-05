@@ -14,16 +14,16 @@ import { AppText } from '@/components/ui/text';
 import { TextField } from '@/components/ui/text-field';
 import { useSession } from '@/features/auth/session-provider';
 import { findCommonGround } from '@/features/discovery/common-ground';
-import { ProfileArt } from '@/features/discovery/profile-art';
 import { membershipKeys } from '@/features/membership/membership-provider';
 import { allInterests } from '@/features/onboarding/rules/interests';
 import { myProfileKey } from '@/features/onboarding/use-onboarding-status';
+import { ProfilePicture } from '@/features/photos/profile-picture';
 import { showBanner } from '@/lib/notifications/banner';
 import { colors, iconSize, radius, spacing } from '@/theme';
 
 import { icebreakerLater, matchKeys } from './match-keys';
 
-/** One match: their profile, Common Ground, Break the Ice, and report/block/unmatch. Chat arrives in plan 08. */
+/** One match: their profile, Common Ground, Break the Ice, a way into the chat, and report/block/unmatch. */
 export function MatchScreen() {
   const { matchId } = useLocalSearchParams<{ matchId: string }>();
   const { api, session } = useSession();
@@ -42,6 +42,8 @@ export function MatchScreen() {
     mutationFn: () => api.matches.unmatch(matchId),
     onSuccess: () => {
       queryClient.removeQueries({ queryKey: matchKeys.detail(userId, matchId) });
+      queryClient.removeQueries({ queryKey: matchKeys.messages(userId, matchId) });
+      queryClient.invalidateQueries({ queryKey: matchKeys.unread(userId) });
       queryClient.invalidateQueries({ queryKey: matchKeys.list(userId) });
       queryClient.invalidateQueries({ queryKey: membershipKeys.received(userId) });
       showBanner({ title: 'Unmatched', message: 'You won’t see each other again.', icon: HeartCrack });
@@ -95,7 +97,7 @@ export function MatchScreen() {
       >
         <View style={styles.header}>
           <View style={styles.art}>
-            <ProfileArt seed={profile.illustration?.seed ?? 1} initial={profile.displayName.charAt(0)} />
+            <ProfilePicture profile={profile} size="full" refreshKey={matchKeys.detail(userId, matchId)} />
           </View>
           <View style={styles.flex}>
             <AppText variant="title">
@@ -158,15 +160,11 @@ export function MatchScreen() {
           </View>
         </View>
 
-        <View style={styles.card}>
-          <View style={styles.meta}>
-            <MessageCircle size={iconSize.md} color={colors.textMuted} />
-            <AppText variant="bodyStrong">Messaging is coming soon.</AppText>
-          </View>
-          <AppText variant="caption" color="textMuted">
-            For now, Break the Ice is how you two get talking.
-          </AppText>
-        </View>
+        <Button
+          label={`Message ${profile.displayName}`}
+          icon={MessageCircle}
+          onPress={() => router.push({ pathname: '/matches/chat/[matchId]', params: { matchId, name: profile.displayName } })}
+        />
 
         <View style={styles.actions}>
           <Button
@@ -180,7 +178,7 @@ export function MatchScreen() {
             <View style={styles.confirm} accessibilityRole="alert">
               <AppText variant="bodyStrong">Unmatch with {profile.displayName}?</AppText>
               <AppText variant="body">
-                You won’t see each other again, and your Break the Ice answers are deleted. This can’t be undone.
+                You won’t see each other again, and your messages and Break the Ice answers are deleted. This can’t be undone.
               </AppText>
               <Button label="Unmatch" variant="danger" size="md" loading={unmatch.isPending} onPress={() => unmatch.mutate()} />
               <Button label="Keep the match" variant="ghost" size="md" disabled={unmatch.isPending} onPress={() => setConfirming(false)} />

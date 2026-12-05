@@ -16,6 +16,7 @@ export default function MatchesLayout() {
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="[matchId]" options={{ title: 'Match' }} />
+      <Stack.Screen name="chat/[matchId]" options={{ title: 'Chat' }} />
     </Stack>
   );
 }

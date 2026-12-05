@@ -34,12 +34,31 @@ export type ProfilePrompt = {
   answer: string;
 };
 
-/** An approved, moderated photo. Fixtures use `illustration` instead. */
+/**
+ * A member's photo. URLs are signed for the viewer and expire after about an hour, so refetch the
+ * profile when one fails to load. Fixtures have no photos and use `illustration` instead.
+ */
 export type PhotoRef = {
   id: string;
+  /** Full size, at most 1600 px. */
   url: string;
+  /** 400 px square, for lists and the grid. */
+  thumbUrl: string;
   alt: string;
 };
+
+/** The owner's own view of a photo (GET /profiles/me/photos). */
+export type MyPhoto = PhotoRef & {
+  /** `pending` is only visible to you (for when review exists). */
+  status: 'visible' | 'pending';
+  width: number;
+  height: number;
+};
+
+export const PHOTO_LIMIT = 6;
+
+/** A local image file ready to upload (already JPEG and resized on the device). */
+export type PhotoFile = { uri: string; name: string; type: 'image/jpeg' };
 
 /** Original abstract artwork for fictional fixtures. Not a likeness of anyone. */
 export type Illustration = {
@@ -163,7 +182,28 @@ export type MatchSummary = {
   matchedAt: string;
   profile: DiscoveryProfile;
   icebreaker: { status: IcebreakerStatus };
+  /** Preview of the latest message (up to 120 characters), or null before anyone has written. */
+  lastMessage: LastMessage | null;
+  /** The latest message is from them and you haven't opened the chat since. Only ever about you. */
+  unread: boolean;
 };
+
+export type LastMessage = { body: string; fromMe: boolean; sentAt: string };
+
+/** One chat message. `clientId` comes back only on your own messages. */
+export type ChatMessage = {
+  id: string;
+  from: 'me' | 'them';
+  body: string;
+  sentAt: string;
+  clientId?: string;
+};
+
+/** Longest chat message (server-enforced, after trimming). */
+export const MESSAGE_MAX = 1000;
+
+/** Polling cursor for `messages({ after })`, built from the newest message the app has. */
+export const messageCursor = (m: Pick<ChatMessage, 'id' | 'sentAt'>) => `${Date.parse(m.sentAt)}-${m.id}`;
 
 /** Break the Ice for one match. `theirAnswer` is non-null only once both members have answered. */
 export type Icebreaker = {
@@ -206,6 +246,8 @@ export type ReportInput = {
   targetId: string;
   reason: ReportReason;
   details?: string;
+  /** A chat message from the reported member; it and up to 10 before it are kept with the report. */
+  messageId?: string;
 };
 
 /** Consistent error shape for both implementations. */

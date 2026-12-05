@@ -76,3 +76,23 @@ The app now collects a date of birth, a coarse area and, optionally, self-identi
 - [ ] **App Store privacy labels / Google Play Data safety:** Break the Ice answers count as *Other User Content* /
       *Messages or other in-app content*: collected, linked to the user, not used for tracking or ads.
 
+## Privacy declarations and review notes after chat (plan 08), for you to update
+
+- [ ] **Privacy Policy:** chat messages (shared only with the match; deleted when the match ends; a reported message
+      and up to 10 before it kept with the report for the safety retention period; not used for ads, analytics or AI).
+- [ ] **App Store privacy labels:** *Emails or Text Messages* / *Other User Content*: collected, linked to the user,
+      not used for tracking.
+- [ ] **Google Play Data safety:** *Messages › Other in-app messages*: collected, not shared, deletable (unmatch or
+      account deletion).
+- [ ] **Review notes (Apple 1.2, Play UGC policy):** every message can be reported (long press or the screen-reader
+      action "Report message"), and every match can be blocked or unmatched from the chat's profile screen; blocking
+      ends the conversation for both members immediately.
+
+## Privacy declarations and review notes after profile photos (plan 09), for you to update
+
+- **App Store privacy (App Privacy):** add *User Content › Photos or Videos*: collected, linked to the user, used for App Functionality only, not used for tracking.
+- **Google Play Data safety:** add *Photos and videos › Photos*: collected, not shared, for App functionality; processed (re-encoded) on the server; users can request deletion (Delete account) and delete photos in the app.
+- **Permissions:** Android `CAMERA` only (no `RECORD_AUDIO`; the camera and image-picker plugins block it). iOS `NSCameraUsageDescription` and `NSPhotoLibraryUsageDescription`; no microphone string. The library uses the system photo picker (no full-library access on Android 13+ / iOS 14+).
+- **Reviewer notes:** photos can be reported from any card, match, profile or message (Report › reason); a report keeps the reported member's photos as evidence. Explain that photos are currently visible immediately and that an operator can take one down at once (`npm run photos:hide` in api-blinger) until a review queue exists.
+- **api-blinger on Render:** set `PHOTO_URL_SECRET` (render.yaml generates it on a new Blueprint sync; add it by hand on an existing service: at least 32 random characters). Without it, photos are hidden and uploads return 503. Leave `PHOTO_DEFAULT_STATUS=visible` until moderation exists.
+- **New native build:** expo-camera, expo-image-picker and expo-image-manipulator are native modules: rebuild the Android and iOS development builds before testing.

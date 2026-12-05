@@ -44,6 +44,20 @@ export function PrivacyScreen() {
           ],
         },
         {
+          title: 'Messages',
+          paragraphs: [
+            'Only you and your match can read your messages. The other member never sees whether you have read theirs. Messages are not used for ads, analytics, notifications or Spark Coach, and the app doesn’t save them on your phone.',
+            'When either of you unmatches or blocks, the conversation is deleted for both of you. If you report a message, that message and up to 10 before it are kept with the report so our team can review it.',
+          ],
+        },
+        {
+          title: 'Your photos',
+          paragraphs: [
+            'Photos are optional. When you add one, we re-save it on our server, which removes hidden details such as location and camera information, and store it privately. Other members only see it through links that stop working after about an hour, and never after you block each other.',
+            'Photos are shown to members who can see your profile. They are never used to rank or match anyone, never analysed to guess anything about you, and never used in ads, analytics or Spark Coach. Deleting a photo, or your account, removes it straight away, unless it is part of a report, when it is kept hidden for our safety team.',
+          ],
+        },
+        {
           title: 'How you identify (optional)',
           paragraphs: [
             'You can choose to tell us whether you identify as Black, a redhead, or both. It’s optional and saved only with your explicit consent.',

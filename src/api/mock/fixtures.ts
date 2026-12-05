@@ -148,6 +148,12 @@ export const DEMO_MATCHES = [
     otherId: 'demo-05',
     theirAnswer: 'Finally finding a bakery that does proper sourdough. Small win, big joy.',
     matchedAt: '2026-12-01T18:30:00Z',
+    // Fictional opening messages; the second starts unread.
+    messages: [
+      { body: 'Hi! Your perfect Sunday sounds a lot like mine.', sentAt: '2026-12-01T19:02:00Z' },
+      { body: 'Also: any good bakery tips near you? Asking for a friend (me).', sentAt: '2026-12-02T09:15:00Z' },
+    ],
+    readUntil: '2026-12-01T20:00:00Z',
   },
 ];
 

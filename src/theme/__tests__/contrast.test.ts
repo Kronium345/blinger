@@ -42,6 +42,7 @@ const nonTextPairs: [string, string, string][] = [
   ['borderStrong (toggle chip, checkbox outline) on background', colors.borderStrong, colors.background],
   ['primary (selected chip, checked box) on background', colors.primary, colors.background],
   ['focus ring on surface', colors.focus, colors.surface],
+  ['focus (selected photo outline) on background', colors.focus, colors.background],
   ['danger (invalid input) on surface', colors.danger, colors.surface],
 ];
 

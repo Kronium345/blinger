@@ -3,6 +3,8 @@ export const matchKeys = {
   all: (userId: string) => ['matches', userId] as const,
   list: (userId: string) => ['matches', userId, 'list'] as const,
   detail: (userId: string, matchId: string) => ['matches', userId, 'detail', matchId] as const,
+  messages: (userId: string, matchId: string) => ['matches', userId, 'messages', matchId] as const,
+  unread: (userId: string) => ['matches', userId, 'unread'] as const,
 };
 
 /**

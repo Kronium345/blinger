@@ -122,6 +122,8 @@ function RootStack() {
           <Stack.Screen name="paywall" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="profile/edit" options={{ presentation: 'modal' }} />
           <Stack.Screen name="profile/privacy" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="profile/photos" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+          <Stack.Screen name="profile/camera" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
           <Stack.Screen
             name="safety/[profileId]"
             options={{

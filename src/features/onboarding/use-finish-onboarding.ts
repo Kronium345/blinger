@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { ApiError } from '@/api';
 import { useSession } from '@/features/auth/session-provider';
+import { queuePhotoStep } from '@/features/photos/photo-step';
 import { showBanner } from '@/lib/notifications/banner';
 
 import { draftToInput, type OnboardingDraft } from './onboarding-draft';
@@ -47,6 +48,8 @@ export function useFinishOnboarding() {
           });
         }
       }
+      // Offer the optional photos step once the tabs appear (uploads need the saved profile).
+      queuePhotoStep();
       queryClient.setQueryData(myProfileKey, profile);
       await queryClient.invalidateQueries({ queryKey: ['discovery'] });
     } catch (e) {

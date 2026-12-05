@@ -58,6 +58,23 @@
           "color": "#A44825"
         }
       ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Blinger uses the camera so you can take profile photos.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Blinger lets you choose photos for your profile. Only the photos you pick are uploaded.",
+          "cameraPermission": "Blinger uses the camera so you can take profile photos.",
+          "microphonePermission": false
+        }
+      ],
       "./plugins/with-google-sign-in-ios-scheme.js"
     ],
     "experiments": {

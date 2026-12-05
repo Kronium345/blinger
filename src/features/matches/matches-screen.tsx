@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { ChevronRight, HeartHandshake, RefreshCw, WifiOff } from 'lucide-react-native';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { IcebreakerStatus, MatchSummary } from '@/api';
@@ -11,9 +11,10 @@ import { Screen } from '@/components/ui/screen';
 import { useTabBarClearance } from '@/components/ui/tab-bar-clearance';
 import { AppText } from '@/components/ui/text';
 import { useSession } from '@/features/auth/session-provider';
-import { ProfileArt } from '@/features/discovery/profile-art';
+import { ProfilePicture } from '@/features/photos/profile-picture';
 import { colors, iconSize, radius, spacing, touchTarget } from '@/theme';
 
+import { listTimeLabel, sentence } from './chat-logic';
 import { LikesYou } from './likes-you';
 import { matchKeys } from './match-keys';
 
@@ -29,11 +30,20 @@ export function MatchesScreen() {
   const { api, session } = useSession();
   const userId = session?.userId ?? 'signed-out';
   const [refreshing, setRefreshing] = useState(false);
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
   const matches = useInfiniteQuery({
     queryKey: matchKeys.list(userId),
     queryFn: ({ pageParam }) => api.matches.list(pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
+    // New messages and matches show up while the list is on screen (foreground only).
+    refetchInterval: focused ? 20_000 : false,
   });
   const items = matches.data?.pages.flatMap((p) => p.items) ?? [];
 
@@ -99,31 +109,61 @@ export function MatchesScreen() {
 }
 
 function MatchRow({ match }: { match: MatchSummary }) {
-  const { profile } = match;
+  const { profile, lastMessage, unread } = match;
   const status = ICEBREAKER_STATUS_LABELS[match.icebreaker.status];
+  const preview = lastMessage ? `${lastMessage.fromMe ? 'You: ' : ''}${lastMessage.body}` : status;
+  const when = lastMessage ? listTimeLabel(lastMessage.sentAt) : null;
   return (
     <Pressable
-      onPress={() => router.push({ pathname: '/matches/[matchId]', params: { matchId: match.matchId } })}
+      onPress={() =>
+        router.push({ pathname: '/matches/chat/[matchId]', params: { matchId: match.matchId, name: profile.displayName } })
+      }
       accessibilityRole="button"
-      accessibilityLabel={`${profile.displayName}, ${profile.age}, ${profile.areaLabel}. ${status}.`}
-      accessibilityHint="Opens their profile and Break the Ice"
+      accessibilityLabel={[
+        `${profile.displayName}, ${profile.age}, ${profile.areaLabel}.`,
+        unread ? 'New message.' : '',
+        lastMessage ? `${lastMessage.fromMe ? 'You' : profile.displayName}: ${sentence(lastMessage.body)} ${when}.` : `${status}.`,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      accessibilityHint="Opens your chat"
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={styles.avatar}>
-        <ProfileArt seed={profile.illustration?.seed ?? 1} initial={profile.displayName.charAt(0)} />
+        <ProfilePicture profile={profile} size="thumb" refreshKey={['matches']} decorative />
       </View>
       <View style={styles.rowText}>
-        <AppText variant="bodyStrong" numberOfLines={1}>
-          {profile.displayName}, {profile.age}
-        </AppText>
+        <View style={styles.nameRow}>
+          <AppText variant="bodyStrong" numberOfLines={1} style={styles.flex}>
+            {profile.displayName}, {profile.age}
+          </AppText>
+          {when ? (
+            <AppText variant="caption" color="textMuted">
+              {when}
+            </AppText>
+          ) : null}
+        </View>
         <AppText variant="caption" color="textMuted" numberOfLines={1}>
           {profile.areaLabel}
         </AppText>
-        <AppText variant="caption" color={match.icebreaker.status === 'your_turn' ? 'primary' : 'textMuted'}>
-          {status}
+        <AppText
+          variant={unread ? 'label' : 'caption'}
+          color={unread ? 'text' : !lastMessage && match.icebreaker.status === 'your_turn' ? 'primary' : 'textMuted'}
+          numberOfLines={1}
+        >
+          {preview}
         </AppText>
       </View>
-      <ChevronRight size={iconSize.md} color={colors.textMuted} />
+      {unread ? (
+        <View style={styles.unread}>
+          <View style={styles.dot} />
+          <AppText variant="overline" color="primary">
+            NEW
+          </AppText>
+        </View>
+      ) : (
+        <ChevronRight size={iconSize.md} color={colors.textMuted} />
+      )}
     </Pressable>
   );
 }
@@ -145,4 +185,8 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.85 },
   avatar: { width: AVATAR, height: AVATAR, borderRadius: radius.pill, overflow: 'hidden', backgroundColor: colors.surfaceMuted },
   rowText: { flex: 1, gap: spacing.xxs },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  flex: { flex: 1 },
+  unread: { alignItems: 'center', gap: spacing.xxs },
+  dot: { width: 10, height: 10, borderRadius: radius.pill, backgroundColor: colors.primary },
 });

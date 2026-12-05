@@ -6,6 +6,7 @@ import { DEMO_LIKED_YOU, DEMO_MATCHES, DEMO_ME, DEMO_PROFILES } from './fixtures
 import { createMatchStore, type MatchStore } from './match-store';
 import { createMembershipStore, type MembershipStore } from './membership-store';
 import { MOCK_PROFILE_OPTIONS } from './profile-options';
+import { createPhotoStore, type PhotoStore } from './photo-store';
 import { createProfileStore, type ProfileStore } from './profile-store';
 
 type MockOptions = {
@@ -21,6 +22,7 @@ type MockOptions = {
   profileStore?: ProfileStore;
   /** Matches and Break the Ice; defaults to one seeded fictional match for the demo member. */
   matchStore?: MatchStore;
+  photoStore?: PhotoStore;
 };
 
 const DEFAULT_PAGE = 5;
@@ -54,6 +56,7 @@ export function createMockApi({
   getAccessToken = () => null,
   profileStore = createProfileStore([DEMO_ME]),
   matchStore = createMatchStore({ profiles, seed: DEMO_MATCHES }),
+  photoStore = createPhotoStore(),
 }: MockOptions = {}): BlingerApi {
   const decidedByUser = new Map<string, Map<string, SwipeDecision>>();
   const blockedByUser = new Map<string, Set<string>>();
@@ -145,6 +148,7 @@ export function createMockApi({
         blockedByUser.delete(id);
         membership.forget(id);
         profileStore.forget(id);
+        photoStore.forget(id);
       },
     },
     me: {
@@ -179,6 +183,27 @@ export function createMockApi({
       async consents() {
         await wait();
         return profileStore.consents(userId());
+      },
+      photos: {
+        async list() {
+          await wait();
+          return photoStore.list(userId());
+        },
+        async upload(file) {
+          await wait();
+          // Same rule as the server: photos come after the profile exists.
+          profileStore.requireProfile(userId());
+          const name = profileStore.get(userId()).displayName;
+          return photoStore.upload(userId(), name, file);
+        },
+        async reorder(photoIds) {
+          await wait();
+          return photoStore.reorder(userId(), profileStore.get(userId()).displayName, photoIds);
+        },
+        async remove(photoId) {
+          await wait();
+          photoStore.remove(userId(), profileStore.get(userId()).displayName, photoId);
+        },
       },
     },
     discovery: {
@@ -243,6 +268,21 @@ export function createMockApi({
         await wait();
         profileStore.requireProfile(userId());
         matchStore.unmatch(userId(), matchId);
+      },
+      async messages(matchId, page = {}) {
+        await wait();
+        profileStore.requireProfile(userId());
+        return matchStore.messages(userId(), matchId, page, (other) => blocked().has(other));
+      },
+      async send(matchId, body, clientId) {
+        await wait();
+        profileStore.requireProfile(userId());
+        return matchStore.send(userId(), matchId, body, clientId, (other) => blocked().has(other));
+      },
+      async unreadCount() {
+        await wait();
+        profileStore.requireProfile(userId());
+        return matchStore.unreadCount(userId(), (other) => blocked().has(other));
       },
     },
     subscriptions: {

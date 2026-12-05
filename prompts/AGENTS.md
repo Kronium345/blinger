@@ -25,3 +25,5 @@ Each file here is a self-contained plan for one feature, written before any app 
 | 05 | [Real API: sign-in, discovery, likes, safety and billing](05-real-api-auth-discovery-billing.md) | done |
 | 06 | [Onboarding, your profile, consent and optional self-identification](06-onboarding-profile.md) | done |
 | 07 | [Matches list, match profile, unmatch and Break the Ice](07-matches-break-the-ice.md) | done |
+| 08 | [Chat between matches](08-chat.md) | done |
+| 09 | [Profile photos: camera, library, uploads and signed serving](09-profile-photos.md) | approved |

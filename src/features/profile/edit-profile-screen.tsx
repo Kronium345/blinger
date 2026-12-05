@@ -18,6 +18,7 @@ import { interestCountError } from '@/features/onboarding/rules/interests';
 import { displayNameError, freeTextError } from '@/features/onboarding/rules/profile-text';
 import { myProfileKey } from '@/features/onboarding/use-onboarding-status';
 import { useProfileOptions } from '@/features/onboarding/use-profile-options';
+import { PhotoManager } from '@/features/photos/photo-manager';
 import { colors, radius, spacing } from '@/theme';
 
 export function EditProfileScreen() {
@@ -93,6 +94,8 @@ function EditForm({ profile, options }: { profile: MyProfile; options: ProfileOp
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <AppText variant="title">Edit profile</AppText>
+        {/* Photos save as soon as they change; the rest saves with the button below. */}
+        <PhotoManager />
         <TextField
           label="Name to show"
           value={form.displayName}

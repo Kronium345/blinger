@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { Ellipsis, MapPin, Sparkles, Target } from 'lucide-react-native';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -9,7 +8,7 @@ import { AppText } from '@/components/ui/text';
 import { colors, elevation, iconSize, radius, spacing, touchTarget } from '@/theme';
 
 import type { CommonGround } from './common-ground';
-import { ProfileArt } from './profile-art';
+import { ProfilePicture } from '@/features/photos/profile-picture';
 
 type ProfileCardProps = {
   profile: DiscoveryProfile;
@@ -23,17 +22,12 @@ type ProfileCardProps = {
  * the art panel is under half the card and the text carries the profile.
  */
 export const ProfileCard = memo(function ProfileCard({ profile, commonGround, onSafety }: ProfileCardProps) {
-  const photo = profile.photos[0];
   const shared = new Set(commonGround.sharedInterests);
 
   return (
     <View style={styles.card}>
       <View style={styles.media}>
-        {photo ? (
-          <Image source={{ uri: photo.url }} alt={photo.alt} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
-        ) : (
-          <ProfileArt seed={profile.illustration?.seed ?? 1} initial={profile.displayName.charAt(0)} />
-        )}
+        <ProfilePicture profile={profile} size="full" refreshKey={['discovery', 'deck']} />
 
         {profile.isFixture ? (
           <View style={styles.fixtureBadge}>

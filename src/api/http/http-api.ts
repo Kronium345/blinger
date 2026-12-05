@@ -8,11 +8,14 @@ import {
   type CoachSuggestion,
   type DecisionResult,
   type DiscoveryProfile,
+  type ChatMessage,
   type Icebreaker,
   type MatchDetail,
   type MatchSummary,
   type ConsentRecord,
+  type MyPhoto,
   type MyProfile,
+  type PhotoFile,
   type ProfileOptions,
   type SelfIdentification,
   type Page,
@@ -89,13 +92,41 @@ export const mapDatePlanner = (o: DatePlannerOut) =>
  * (one refresh shared by concurrent requests) and the request retried; if the server ends the
  * session, the session provider is told to sign out. No secrets live here.
  */
+const PHOTO_PATH = /^\/api\/v1\/photos\//;
+
+/**
+ * The server returns photo URLs as signed paths relative to its origin. Turn every `url` / `thumbUrl`
+ * that is such a path into an absolute URL, wherever it sits in the payload.
+ */
+export function absolutePhotoUrls<T>(data: T, origin: string): T {
+  if (Array.isArray(data)) return data.map((item: unknown) => absolutePhotoUrls(item, origin)) as T;
+  if (data === null || typeof data !== 'object') return data;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(data)) {
+    out[key] =
+      (key === 'url' || key === 'thumbUrl') && typeof value === 'string' && PHOTO_PATH.test(value)
+        ? `${origin}${value}`
+        : absolutePhotoUrls(value, origin);
+  }
+  return out as T;
+}
+
+/** Multipart body for one photo; React Native's FormData takes `{ uri, name, type }` for a local file. */
+export function photoFormData(file: PhotoFile): FormData {
+  const form = new FormData();
+  form.append('photo', { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
+  return form;
+}
+
 export function createHttpApi({ baseUrl, session, currentProvider = () => 'google', fetchImpl = fetch }: HttpOptions): BlingerApi {
-  const root = `${baseUrl.replace(/\/+$/, '').replace(/\/api\/v1$/, '')}/api/v1`;
+  const origin = baseUrl.replace(/\/+$/, '').replace(/\/api\/v1$/, '');
+  const root = `${origin}/api/v1`;
   let refreshing: Promise<boolean> | null = null;
 
   async function send(method: string, path: string, headers: Record<string, string>, body: unknown) {
     try {
-      return await fetchImpl(`${root}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+      const payload = body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body);
+      return await fetchImpl(`${root}${path}`, { method, headers, body: payload });
     } catch {
       throw new ApiError('Can’t reach Blinger right now. Check your connection and try again.', 0, 'NETWORK');
     }
@@ -114,7 +145,7 @@ export function createHttpApi({ baseUrl, session, currentProvider = () => 'googl
         retryAfter,
       );
     }
-    return payload?.data as T;
+    return absolutePhotoUrls(payload?.data as T, origin);
   }
 
   /** True when a new access token is in place. Only a 401 from the server ends the session. */
@@ -142,7 +173,8 @@ export function createHttpApi({ baseUrl, session, currentProvider = () => 'googl
     { body, auth = true, idempotent = false }: { body?: unknown; auth?: boolean; idempotent?: boolean } = {},
   ): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    // FormData sets its own multipart Content-Type with the boundary.
+    if (body !== undefined && !(body instanceof FormData)) headers['Content-Type'] = 'application/json';
     // One key per logical request, reused on the retry after a refresh so nothing is charged twice.
     if (idempotent) headers['Idempotency-Key'] = idempotencyKey();
     const withToken = () => {
@@ -186,6 +218,12 @@ export function createHttpApi({ baseUrl, session, currentProvider = () => 'googl
         request<SelfIdentification>('PUT', '/me/self-identification', { body: { identities, consentVersion } }),
       withdrawSelfIdentification: () => request<void>('DELETE', '/me/self-identification'),
       consents: async () => (await request<{ items: ConsentRecord[] }>('GET', '/me/consents')).items,
+      photos: {
+        list: async () => (await request<{ items: MyPhoto[] }>('GET', '/profiles/me/photos')).items,
+        upload: (file) => request<MyPhoto>('POST', '/profiles/me/photos', { body: photoFormData(file), idempotent: true }),
+        reorder: async (photoIds) => (await request<{ items: MyPhoto[] }>('PUT', '/profiles/me/photos/order', { body: { photoIds } })).items,
+        remove: (photoId) => request<void>('DELETE', `/profiles/me/photos/${encodeURIComponent(photoId)}`),
+      },
     },
     discovery: {
       getCandidates: ({ cursor, limit }) => {
@@ -209,6 +247,17 @@ export function createHttpApi({ baseUrl, session, currentProvider = () => 'googl
       unmatch: async (matchId) => {
         await request<void>('POST', `/matches/${encodeURIComponent(matchId)}/unmatch`, { idempotent: true });
       },
+      messages: (matchId, page = {}) => {
+        const query = new URLSearchParams();
+        if (page.before) query.set('before', page.before);
+        if (page.after) query.set('after', page.after);
+        const qs = query.toString();
+        return request<Page<ChatMessage>>('GET', `/matches/${encodeURIComponent(matchId)}/messages${qs ? `?${qs}` : ''}`);
+      },
+      // The clientId makes the send retry-safe, so no Idempotency-Key is needed.
+      send: (matchId, body, clientId) =>
+        request<ChatMessage>('POST', `/matches/${encodeURIComponent(matchId)}/messages`, { body: { body, clientId } }),
+      unreadCount: async () => (await request<{ count: number }>('GET', '/matches/unread-count')).count,
     },
     subscriptions: {
       get: () => request<Subscription>('GET', '/subscriptions/me'),

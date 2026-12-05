@@ -22,7 +22,7 @@ const REASONS = Object.keys(REPORT_REASON_LABELS) as ReportReason[];
  * Both actions remove the person from discovery straight away.
  */
 export function SafetySheet() {
-  const { profileId, name } = useLocalSearchParams<{ profileId: string; name?: string }>();
+  const { profileId, name, messageId } = useLocalSearchParams<{ profileId: string; name?: string; messageId?: string }>();
   const { api, session } = useSession();
   const userId = session?.userId ?? 'signed-out';
   const queryClient = useQueryClient();
@@ -42,7 +42,8 @@ export function SafetySheet() {
 
   const report = useMutation({
     mutationFn: async (r: ReportReason) => {
-      await api.safety.report({ targetId: profileId, reason: r });
+      // A reported message (and up to 10 before it) is kept with the report for review.
+      await api.safety.report({ targetId: profileId, reason: r, ...(messageId ? { messageId } : {}) });
       // Reporting also blocks, so the reporter never sees them again.
       await api.safety.block(profileId);
     },

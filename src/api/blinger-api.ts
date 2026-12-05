@@ -10,9 +10,12 @@ import type {
   Icebreaker,
   MatchDetail,
   MatchSummary,
+  ChatMessage,
   DiscoveryProfile,
+  MyPhoto,
   MyProfile,
   Page,
+  PhotoFile,
   ProfileCoachInput,
   ProfileInput,
   ProfileOptions,
@@ -79,6 +82,19 @@ export interface BlingerApi {
     withdrawSelfIdentification(): Promise<void>;
     /** GET /me/consents — consent history, newest first. */
     consents(): Promise<ConsentRecord[]>;
+    photos: {
+      /** GET /profiles/me/photos — your photos in order. */
+      list(): Promise<MyPhoto[]>;
+      /**
+       * POST /profiles/me/photos (multipart `photo`, Idempotency-Key). 400 INVALID_IMAGE / IMAGE_TOO_SMALL,
+       * 409 PHOTO_LIMIT (6) or PROFILE_REQUIRED, 413 PAYLOAD_TOO_LARGE, 415 UNSUPPORTED_MEDIA_TYPE, 429.
+       */
+      upload(file: PhotoFile): Promise<MyPhoto>;
+      /** PUT /profiles/me/photos/order { photoIds } — every id once, in the new order. */
+      reorder(photoIds: string[]): Promise<MyPhoto[]>;
+      /** DELETE /profiles/me/photos/:photoId */
+      remove(photoId: string): Promise<void>;
+    };
   };
   discovery: {
     /** GET /discovery?cursor=&limit= — excludes blocked, passed and liked members. */
@@ -104,6 +120,12 @@ export interface BlingerApi {
     answer(matchId: string, answer: string): Promise<Icebreaker>;
     /** POST /matches/:matchId/unmatch (Idempotency-Key) — ends it for both, silently and for good. */
     unmatch(matchId: string): Promise<void>;
+    /** GET /matches/:matchId/messages — newest first, 50 a page; `before` pages back, `after` polls for newer. Marks the chat read for you. */
+    messages(matchId: string, page?: { before?: string | null; after?: string | null }): Promise<Page<ChatMessage>>;
+    /** POST /matches/:matchId/messages { body, clientId } — 400 INVALID_TEXT, 429 MESSAGE_LIMIT; a retried clientId is stored once. */
+    send(matchId: string, body: string, clientId: string): Promise<ChatMessage>;
+    /** GET /matches/unread-count — conversations with an unread message (for the tab badge). */
+    unreadCount(): Promise<number>;
   };
   subscriptions: {
     /** GET /subscriptions/me — verified state, capabilities and the plan catalog. The only source of "is Plus". 503 PREMIUM_STATE_UNAVAILABLE when it can't be confirmed. */
