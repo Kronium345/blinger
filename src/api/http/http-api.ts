@@ -1,3 +1,4 @@
+import { File } from 'expo-file-system';
 import type { BlingerApi } from '../blinger-api';
 import type { SessionEvent } from '../session-bridge';
 import {
@@ -115,10 +116,14 @@ export function absolutePhotoUrls<T>(data: T, origin: string): T {
   return out as T;
 }
 
-/** Multipart body for one photo; React Native's FormData takes `{ uri, name, type }` for a local file. */
+/**
+ * Multipart body for one photo. The global `fetch` in this SDK is Expo's, which refuses React Native's
+ * `{ uri, name, type }` parts ("Unsupported FormDataPart implementation"); an expo-file-system `File`
+ * implements Blob (`bytes()`, `name`, `type`), so the local JPEG is read and sent as one part.
+ */
 export function photoFormData(file: PhotoFile): FormData {
   const form = new FormData();
-  form.append('photo', { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
+  form.append('photo', new File(file.uri) as unknown as Blob, file.name);
   return form;
 }
 
@@ -131,7 +136,9 @@ export function createHttpApi({ baseUrl, session, currentProvider = () => 'googl
     try {
       const payload = body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body);
       return await fetchImpl(`${root}${path}`, { method, headers, body: payload });
-    } catch {
+    } catch (error) {
+      // The real cause (DNS, TLS, a multipart body fetch refused) only reaches the dev console.
+      if (__DEV__) console.warn(`[api] ${method} ${path} failed:`, error instanceof Error ? error.message : error);
       throw new ApiError('Can’t reach Blinger right now. Check your connection and try again.', 0, 'NETWORK');
     }
   }
